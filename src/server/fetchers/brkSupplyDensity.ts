@@ -1,5 +1,5 @@
 /**
- * BTC 链上序列(BRK 现成值):供应密度 + 估值两条 MVRV / AVIV。
+ * BTC 链上序列(BRK 现成值):供应密度 + 估值两条 MVRV / AVIV + 已实现亏损(7 日合计 ÷ 持仓成本)。
  *
  * BTC 已实现供应密度(Realized Supply Density,Glassnode 同名指标的免费复刻)的原始日值:
  * 成本价落在当日收盘价 ±5% 内的 BTC ÷ 总供应量,百分点。Murphy(@Murphychen888)的「供应集中度」= 这条的 7 日均线。
@@ -115,6 +115,37 @@ function checkTail(points: DensityPoint[], dates: unknown, spec: Day1Spec): Dens
     throw new Error(`BRK ${spec.id} 尾部截短:最新 ${last},date 到 ${all.at(-1)}`);
 
   return points;
+}
+
+// 已实现亏损 7 日合计 / 全市场持仓成本(realized cap),都是美元;上限只挡单位漂移
+const REALIZED_LOSS_1W: Day1Spec = { id: 'realized_loss_sum_1w', type: 'Dollars', min: 0, max: 1e15 };
+const REALIZED_CAP: Day1Spec = { id: 'realized_cap', type: 'Dollars', min: 0, max: 1e15 };
+
+/**
+ * 纯函数:7 日已实现亏损 ÷ 同日持仓成本 × 100(%)。按日期对齐,持仓成本 ≤ 0 的日子跳过。
+ * 除以持仓成本是为了跨年可比(币价涨十倍,同样的恐慌抛售亏损金额也大十倍)。
+ */
+export function relRealizedLoss(loss: DensityPoint[], cap: DensityPoint[]): DensityPoint[] {
+  const capBy = new Map(cap.map((p) => [p.date, p.value]));
+
+  return loss.flatMap((p) => {
+    const c = capBy.get(p.date);
+    return c && c > 0 ? [{ date: p.date, value: (p.value / c) * 100 }] : [];
+  });
+}
+
+/** 已实现亏损(7 日合计)÷ 持仓成本,%,全段日值(升序),一次三个请求。当天 UTC 那点只累计到抓取时刻。 */
+export async function fetchBtcRealizedLoss(): Promise<DensityPoint[]> {
+  const [loss, cap, dates] = await Promise.all([
+    fetchDay1(REALIZED_LOSS_1W.id),
+    fetchDay1(REALIZED_CAP.id),
+    fetchDay1('date'),
+  ]);
+
+  return relRealizedLoss(
+    checkTail(zipDay1(loss, dates, REALIZED_LOSS_1W), dates, REALIZED_LOSS_1W),
+    checkTail(zipDay1(cap, dates, REALIZED_CAP), dates, REALIZED_CAP),
+  );
 }
 
 /** MVRV / AVIV 全段日值(升序),一次三个请求。 */

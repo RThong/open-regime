@@ -609,7 +609,7 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   btc: { ...daily('加密', 'BTC', '$', ['比特币', 'bitcoin']), weekends: true },
   btcSharpe1y: { ...daily('加密', 'BTC 1Y 滚动夏普', undefined, ['比特币', 'bitcoin']), weekends: true },
   btcVolume: {
-    ...daily('加密', 'BTC 现货日成交额 (Binance BTCUSDT)', '亿美元', [
+    ...daily('加密', 'BTC 现货日成交量 (Binance BTCUSDT)', '万 BTC', [
       '比特币',
       'bitcoin',
       '成交量',
@@ -625,6 +625,17 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   },
   btcMvrv: {
     ...daily('加密', 'BTC MVRV (现价 ÷ 全市场持仓成本)', '倍', ['比特币', 'bitcoin', 'mvrv', '链上', '估值']),
+    weekends: true,
+  },
+  btcRealizedLoss: {
+    ...daily('加密', 'BTC 已实现亏损 (7 日合计 ÷ 持仓成本)', '%', [
+      '比特币',
+      'bitcoin',
+      'realized loss',
+      '已实现亏损',
+      '投降',
+      '链上',
+    ]),
     weekends: true,
   },
   btcAviv: {
@@ -742,7 +753,8 @@ export const DERIVED: Partial<Record<RegimeSeries, 'calc' | 'server'>> = {
   ecyDaily: 'server', // 100 / 日频 CAPE − 当日实际 10Y
   btcSharpe1y: 'server', // 滚动一年夏普
   btcSupplyDensity: 'server', // 7 日均线
-  btcVolume: 'server', // USDT 成交额 ÷ 1e8 → 亿美元
+  btcVolume: 'server', // BTC 成交量 ÷ 1e4 → 万 BTC
+  btcRealizedLoss: 'server', // 7 日已实现亏损 ÷ 持仓成本 × 100
   jpCallRate: 'server', // 日频拆借利率求月均
   jpDepositBeta: 'server', // 累计变动之比
   jpDepositDelta: 'server',

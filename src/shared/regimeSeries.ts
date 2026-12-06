@@ -109,7 +109,7 @@ export const REGIME_SERIES = [
   'qqq',
   'btc',
   'btcSharpe1y',
-  // Binance 现货 BTCUSDT 日成交额(亿美元,2017-08 起),「BTC › 现货/夏普」成交量柱。见 fetchers/binanceVolume
+  // Binance 现货 BTCUSDT 日成交量(万 BTC,2017-08 起),「BTC › 现货/夏普」成交量柱。见 fetchers/binanceVolume
   'btcVolume',
   // BTC ±5% 已实现供应密度 7 日均线(cryptoDaily 写原始日值,BRK supply_density 序列)。见 fetchers/brkSupplyDensity。
   'btcSupplyDensity',
@@ -118,6 +118,8 @@ export const REGIME_SERIES = [
   // BTC 链上估值(BRK 现成值,读时现拉,见 server/live/market):现价 ÷ 全市场持仓成本 / ÷ 活跃投资者成本
   'btcMvrv',
   'btcAviv',
+  // BTC 已实现亏损 7 日合计 ÷ 持仓成本(%,BRK 两条现成序列相除):链上真割肉的量。见 fetchers/brkSupplyDensity
+  'btcRealizedLoss',
   // 周末标记(0/1,日期同 BTC 日线):BTC 各格的灰色背景带
   'weekendFlag',
   // 攻防(「特色指标 › 攻防」,见 shared/indicators/attackDefense):XLP / QQQ 比值、20 日均线,

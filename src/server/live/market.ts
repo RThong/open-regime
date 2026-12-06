@@ -12,7 +12,12 @@ import { createYahooFetcher } from '../fetchers/yahoo';
 import { fetchCboeIndexAsQuotes } from '../fetchers/cboeIndex';
 import { fetchBitstampBtcDaily, type Bar } from '../fetchers/bitstampBtcHistory';
 import { fetchDvolHistory } from '../fetchers/deribitDvol';
-import { fetchBtcValuation, fetchSupplyDensitySeries, type BtcValuation } from '../fetchers/brkSupplyDensity';
+import {
+  fetchBtcValuation,
+  fetchSupplyDensitySeries,
+  fetchBtcRealizedLoss,
+  type BtcValuation,
+} from '../fetchers/brkSupplyDensity';
 import { PRICE_HISTORY_START_DATE, PROJECT_ROOT } from '../config';
 import { lastClosedTradingDate } from '../analytics/tradingCalendar';
 
@@ -254,6 +259,12 @@ export async function volIndex(sym: string, opts?: LiveOpts): Promise<Live<Point
 export async function btcSupplyDensity(opts?: LiveOpts): Promise<Live<Point[]>> {
   const load = async () => checkedDaily('BRK 供应密度', await fetchSupplyDensitySeries(), BTC_START);
   return live(await cached('brk-density', load, one<Point>, opts));
+}
+
+/** BTC 已实现亏损 7 日合计 ÷ 持仓成本(%,BRK,2012 起)。单独一份缓存:失败不连累 MVRV / AVIV。 */
+export async function btcRealizedLoss(opts?: LiveOpts): Promise<Live<Point[]>> {
+  const load = async () => checkedDaily('BRK 已实现亏损', await fetchBtcRealizedLoss(), BTC_START);
+  return live(await cached('brk-realized-loss', load, one<Point>, opts));
 }
 
 /** BTC 链上估值 MVRV / AVIV(BRK 现成比值,2012 起逐日连续)。 */

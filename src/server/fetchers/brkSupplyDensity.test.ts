@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { fetchBtcValuation, fetchSupplyDensitySeries, zipDensity } from './brkSupplyDensity';
+import { fetchBtcValuation, fetchSupplyDensitySeries, relRealizedLoss, zipDensity } from './brkSupplyDensity';
 import { NonRetryableError } from './http';
 import { rollingMean } from '../analytics/regime';
 
@@ -130,5 +130,20 @@ describe('rollingMean', () => {
       { date: '2026-10-03', value: 2 },
       { date: '2026-10-04', value: 3 },
     ]);
+  });
+});
+
+describe('relRealizedLoss', () => {
+  it('按日期对齐算 %,持仓成本缺 / 为 0 的日子跳过', () => {
+    const loss = [
+      { date: '2026-12-01', value: 2e9 },
+      { date: '2026-12-02', value: 5e9 },
+      { date: '2026-12-03', value: 1e9 },
+    ];
+    const cap = [
+      { date: '2026-12-01', value: 1e12 },
+      { date: '2026-12-03', value: 0 },
+    ];
+    expect(relRealizedLoss(loss, cap)).toEqual([{ date: '2026-12-01', value: 0.2 }]);
   });
 });

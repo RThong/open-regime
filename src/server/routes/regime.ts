@@ -80,7 +80,16 @@ import {
   shouldCache,
 } from './regimePolicy';
 import { toOhlc, readDbBacked, readSecSeries } from './regimeDb';
-import { btcSupplyDensity, btcValuation, cboeStart, closedBars, spotBars, type Live, volIndex } from '../live/market';
+import {
+  btcRealizedLoss,
+  btcSupplyDensity,
+  btcValuation,
+  cboeStart,
+  closedBars,
+  spotBars,
+  type Live,
+  volIndex,
+} from '../live/market';
 import { rollingSharpe } from '../analytics/sharpe';
 import type { OhlcBar } from './regimeKeys';
 import { quarterEndIso } from '../fetchers/quarter';
@@ -355,8 +364,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const lmeCopperP = fetchLme3m('LME_Cu_cash', Number(HISTORY_START_DATE.slice(0, 4))).catch(
     warnNull('Westmetall LME 铜'),
   );
-  // Binance 现货 BTCUSDT 日成交额(2017-08 起,每页 1000 天,4 个并发请求)
-  const btcVolumeP = fetchBtcVolume().catch(warnNull('Binance BTC 成交额'));
+  // Binance 现货 BTCUSDT 日成交量(2017-08 起,每页 1000 天,4 个并发请求)
+  const btcVolumeP = fetchBtcVolume().catch(warnNull('Binance BTC 成交量'));
   // QQQ / BTC 现货与 BRK 链上:原先由 job 落库,改现拉(live/market 自带缓存,与 /api/vrp 共用一份)
   const qqqBarsP = track(['qqq', ...AD_KEYS, ...RP_KEYS], spotBars('QQQ', FRESH)).catch(warnNull('Yahoo QQQ'));
   // XLP(必需消费):只做攻防比值的防守腿
@@ -367,6 +376,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     warnNull('BRK 供应密度'),
   );
   const valuationP = track(['btcMvrv', 'btcAviv'], btcValuation(FRESH)).catch(warnNull('BRK 链上估值'));
+  const realizedLossP = track(['btcRealizedLoss'], btcRealizedLoss(FRESH)).catch(warnNull('BRK 已实现亏损'));
   // VIX 期货持仓(TFF):波动率的 **positioning** 轴,和上面 VIX / 期限结构那组 **pricing** 轴互补。
   // 一次请求出两类(Asset Manager / Leveraged Money),别拆成两次。
   const vixCotP = fetchCftcVixNetOi(FROM_SOURCE).catch(() => null);
@@ -506,6 +516,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     btcClosed: btcClosedP,
     density: densityP,
     valuation: valuationP,
+    realizedLoss: realizedLossP,
     vixCot: vixCotP,
     bojGap: bojGapP,
     nakajima: nakajimaP,
@@ -566,6 +577,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const [breadthSpx, breadthNdx, breadthSec] = await Promise.all([breadthSpxP, breadthNdxP, breadthSecP]);
   const lmeCopper = await lmeCopperP;
   const btcVolume = await btcVolumeP;
+  const realizedLoss = await realizedLossP;
   const [qqqBars, xlpBars, btcBars, btcClosed, densityRaw, valuation] = await Promise.all([
     qqqBarsP,
     xlpBarsP,
@@ -821,7 +833,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     put(out, breadthSec?.get(sector));
   });
   put('lmeCopper3m', lmeCopper ? fromHistoryStart(lmeCopper) : undefined);
-  // BTC 系列不截 2018(K 线 2012 起),成交额从源头 2017-08 起全给
+  // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2017-08 起全给
   put('btcVolume', btcVolume ?? undefined);
   // CFLMI 不截 2018:源头 2008-07 起,全给(宏观从 1995 起,见 MACRO_HISTORY_START_DATE)
   put('lmiFlowUnemp', cflmi?.flowRate);
@@ -993,6 +1005,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   // 链上估值:BRK 现成比值,不派生
   put('btcMvrv', valuation?.mvrv);
   put('btcAviv', valuation?.aviv);
+  put('btcRealizedLoss', realizedLoss ?? undefined);
 
   // 派生:分量齐才算,缺则整条进 unavailable。净流动性只出周三点、RRP 单位换算,均见 netLiquidityWeekly。
   put(
