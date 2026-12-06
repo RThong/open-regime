@@ -997,7 +997,13 @@ function isRender(x: unknown): x is LayerRender {
   );
 }
 function isRefLine(x: unknown): x is RefLine {
-  return isObj(x) && isNum(x.price) && isStr(x.title) && (x.color === undefined || isColor(x.color));
+  return (
+    isObj(x) &&
+    isNum(x.price) &&
+    isStr(x.title) &&
+    (x.color === undefined || isColor(x.color)) &&
+    (x.tint === undefined || x.tint === 'above' || x.tint === 'below')
+  );
 }
 function isPercentile(x: unknown): x is PercentileBand {
   return (
@@ -1181,6 +1187,7 @@ function canonicalRefLine(r: RefLine): RefLine {
     price: r.price,
     title: r.title,
     ...(r.color !== undefined ? { color: r.color } : {}),
+    ...(r.tint ? { tint: r.tint } : {}),
   };
 }
 function canonicalPercentile(p: PercentileBand): PercentileBand {

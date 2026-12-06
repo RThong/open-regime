@@ -4,7 +4,7 @@ import { aggregate, aggregateMax, aggregateSum, isWeekend, type Bar, type LinePo
 import type { Interval } from '../../hooks/interval';
 import { earliestIso } from '../../../shared/calc/isoDate';
 import { shiftBusinessDays } from '../../chart/analysis';
-import { type BandPoint, percentileMarks } from '../../chart/percentileMarks';
+import { type BandPoint, levelBand, percentileMarks } from '../../chart/percentileMarks';
 import { INDICATORS, inputsOf, seriesInputs, type PlotPoint, type PlotSpec } from '../../../shared/indicators';
 import { volumeColor } from '../../chart/palette';
 import { isMarkLayer, type ChartDoc, type Layer, type Pane, type RefLine } from './chartDoc';
@@ -449,7 +449,10 @@ function computeMarks(layer: Layer, pts: LinePoint[]): LayerMarks {
   const baseline = render?.kind === 'signed' ? 0 : render?.kind === 'line' ? render.baseline : undefined;
   const base: RefLine[] = baseline !== undefined ? [{ price: baseline, title: String(baseline) }] : [];
   const pctl = layer.percentile;
-  if (!pctl) return { lines: [...base, ...(layer.refLines ?? [])], band: null, window: null };
+  if (!pctl) {
+    const refLines = layer.refLines ?? [];
+    return { lines: [...base, ...refLines], band: levelBand(refLines, pts), window: null };
+  }
 
   const since = pctl.since;
   const shift = layer.shift ?? 0;

@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
-import { BAND_CALM, BAND_RISK, TRANSPARENT } from './palette';
-import { percentileMarks } from './percentileMarks';
+import { describe, expect, test } from 'bun:test';
+import { withAlpha } from '../../shared/colors';
+import { BAND_ALPHA, BAND_CALM, BAND_RISK, TRANSPARENT } from './palette';
+import { levelBand, percentileMarks } from './percentileMarks';
 
 const pts = Array.from({ length: 21 }, (_, i) => ({
   time: `2021-01-${String(i + 1).padStart(2, '0')}`,
@@ -30,4 +31,27 @@ test('percentileMarks:窗口外的点不染色,窗口内照常', () => {
   expect(m?.band?.[0].color).toBe(TRANSPARENT); // 2021-01-01 值 -10 远低于窗口 P5,但在窗口外
   expect(m?.band?.[20].color).toBe(BAND_CALM); // 窗口内的高端
   expect(m?.band).toHaveLength(21); // 每个点都有(段外透明),各格按点排位才对得齐
+});
+
+describe('levelBand', () => {
+  const pts = [1, 13.5, 16, 10, 0.5].map((value, i) => ({ time: `2026-01-0${i + 1}`, value }));
+
+  test('同侧取最极端那条的色;没配色按 above 红 / below 绿;都没 tint → null', () => {
+    const band = levelBand(
+      [
+        { price: 13, title: 'a', color: '#ec4899', tint: 'above' },
+        { price: 15, title: 'b', color: '#a855f7', tint: 'above' },
+        { price: 0.8, title: 'c', tint: 'below' },
+      ],
+      pts,
+    );
+    expect(band?.map((p) => p.color)).toEqual([
+      TRANSPARENT,
+      withAlpha('#ec4899', BAND_ALPHA),
+      withAlpha('#a855f7', BAND_ALPHA),
+      TRANSPARENT,
+      BAND_CALM,
+    ]);
+    expect(levelBand([{ price: 13, title: 'a' }], pts)).toBeNull();
+  });
 });

@@ -77,9 +77,10 @@ export const TRANSPARENT = 'rgba(0,0,0,0)';
  */
 export const BACKGROUND_ALPHA = 0.14;
 
-/** 分位背景带:风险端红、机会端绿(固定面板与图表编辑器共用) */
-export const BAND_RISK = 'rgba(239,68,68,0.45)';
-export const BAND_CALM = 'rgba(34,197,94,0.45)';
+/** 分位背景带:风险端红、机会端绿(固定面板与图表编辑器共用);参考线背景带(levelBand)用线色配同一淡度 */
+export const BAND_ALPHA = 0.45;
+export const BAND_RISK = `rgba(239,68,68,${BAND_ALPHA})`;
+export const BAND_CALM = `rgba(34,197,94,${BAND_ALPHA})`;
 
 /**
  * 取色器的固定色板,照抄 TradingView(2026-11-24 在官方演示页读 DOM 取的色值):

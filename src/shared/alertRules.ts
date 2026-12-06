@@ -14,7 +14,11 @@ import type { SeriesKey } from './regimeSeries';
 export const PCTL_LO = 5;
 export const PCTL_HI = 95;
 
-export type RuleLevel = { price: number; title: string; color?: string };
+/**
+ * tint:值在这条线的哪一侧时整格高染背景(用线的颜色,半透明),同分位背景带的画法。
+ * 只影响画图,扫描不读它;几条线同侧都满足时取最极端那条(above 取价位最高、below 取最低)
+ */
+export type RuleLevel = { price: number; title: string; color?: string; tint?: 'above' | 'below' };
 
 export type AlertRule = {
   id: string;
@@ -185,7 +189,17 @@ export const ALERT_RULES = [
     confirmDays: 2,
   }),
   // BTC
-  lvl('btcSharpe1y', 'btc', 'BTC 1Y 滚动夏普常态带 −2 ~ 2.9', one('btcSharpe1y'), normalBand(-2, 2.9), 0.2),
+  lvl(
+    'btcSharpe1y',
+    'btc',
+    'BTC 1Y 滚动夏普常态带 −2 ~ 2.9',
+    one('btcSharpe1y'),
+    [
+      { price: -2, title: '投降底 −2', color: '#22c55e', tint: 'below' },
+      { price: 2.9, title: '热过上轮 2.9', color: '#ef4444', tint: 'above' },
+    ],
+    0.2,
+  ),
   lvl(
     'btcSupplyDensity',
     'btcOnchain',
@@ -193,7 +207,7 @@ export const ALERT_RULES = [
     one('btcSupplyDensity'),
     [
       { price: 13, title: '警戒 13%', color: '#ec4899' },
-      { price: 15, title: '高风险 15%', color: '#a855f7' },
+      { price: 15, title: '高风险 15%', color: '#a855f7', tint: 'above' },
     ],
     0.5,
     { neutral: 0 },
@@ -204,11 +218,22 @@ export const ALERT_RULES = [
     'BTC AVIV(0.8 以下低估 / 1.9 以上近两轮顶)',
     one('btcAviv'),
     [
-      { price: 0.8, title: '低估 0.8', color: '#22c55e' },
-      { price: 1.9, title: '近两轮顶 1.9', color: '#ef4444' },
+      { price: 0.8, title: '低估 0.8', color: '#22c55e', tint: 'below' },
+      { price: 1.9, title: '近两轮顶 1.9', color: '#ef4444', tint: 'above' },
     ],
     0.05,
     { version: 2, confirmDays: 2 },
+  ),
+  // 2026-12-06 定(用户要单一阈值):2% ≈ 2015 起 3% 的日子、约一年一次(2015-01 / 2017-01 / 2017-06 / 2017-09 /
+  // 2018-02 / 2018-12 / 2020-03 / 2021-05 / 2022-06 / 2022-11 / 2026-12)。不取 2.5%:7 日合计要攒几天,
+  // 急跌头三四天(2026-12-03 起)只到 2.5 附近,高线要等砸完才亮。高 = 有人在砸,不等于见底(2018-02、2021-05 是半山腰)
+  lvl(
+    'btcRealizedLoss',
+    'btcOnchain',
+    'BTC 已实现亏损(2% 以上 = 集中投降)',
+    one('btcRealizedLoss'),
+    [{ price: 2, title: '投降 2%', color: '#ef4444', tint: 'above' }],
+    0.2,
   ),
   // 信用 · 评级走势
   pctl('cccOas', 'creditRating', 'CCC 及以下信用利差分位(高 = 垃圾债尾部承压)', one('cccOas'), 'high'),

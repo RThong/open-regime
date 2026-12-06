@@ -2,9 +2,10 @@
 // P5 / P95 切点定义在报警规则表(扫描与画图同一套)
 import { PCTL_HI, PCTL_LO } from '../../shared/alertRules';
 import { percentile } from '../../shared/calc/stats';
-import { BAND_CALM, BAND_RISK, TRANSPARENT } from './palette';
+import { withAlpha } from '../../shared/colors';
+import { BAND_ALPHA, BAND_CALM, BAND_RISK, TRANSPARENT } from './palette';
 
-export type MarkLine = { price: number; title: string; color?: string };
+export type MarkLine = { price: number; title: string; color?: string; tint?: 'above' | 'below' };
 export type BandPoint = { time: string; value: number; color: string };
 
 type Options = {
@@ -42,4 +43,20 @@ export function percentileMarks(
   };
 
   return { lines, band: riskTail === undefined ? null : pts.map(tint) };
+}
+
+/**
+ * 绝对值参考线的背景带:线带 tint 时,值落在它那一侧的日子整格高染线的颜色(没配色按 above 红 / below 绿)。
+ * 同侧几条都满足取最极端那条(13% / 15% 都过了染 15% 的色)。没有一条带 tint 返回 null。
+ */
+export function levelBand(lines: MarkLine[], pts: { time: string; value: number }[]): BandPoint[] | null {
+  const above = lines.filter((l) => l.tint === 'above').sort((a, b) => b.price - a.price);
+  const below = lines.filter((l) => l.tint === 'below').sort((a, b) => a.price - b.price);
+  if (!above.length && !below.length) return null;
+
+  const fill = (l: MarkLine) => (l.color ? withAlpha(l.color, BAND_ALPHA) : l.tint === 'above' ? BAND_RISK : BAND_CALM);
+  return pts.map((p) => {
+    const hit = above.find((l) => p.value > l.price) ?? below.find((l) => p.value < l.price);
+    return { time: p.time, value: 1, color: hit ? fill(hit) : TRANSPARENT };
+  });
 }
