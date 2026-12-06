@@ -37,7 +37,7 @@ import { fetchGex } from '../fetchers/squeezemetrics';
 import { type BreadthField, fetchBreadth, fetchSectorPct200 } from '../fetchers/marketBreadth';
 import { fetchLme3m } from '../fetchers/westmetall';
 import { realizedVol } from '../analytics/vrp';
-import { fetchBtcVolume } from '../fetchers/binanceVolume';
+import { fetchBtcVolume } from '../fetchers/coinbaseVolume';
 import {
   subtractAligned,
   subtractAt,
@@ -364,8 +364,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const lmeCopperP = fetchLme3m('LME_Cu_cash', Number(HISTORY_START_DATE.slice(0, 4))).catch(
     warnNull('Westmetall LME 铜'),
   );
-  // Binance 现货 BTCUSDT 日成交量(2017-08 起,每页 1000 天,4 个并发请求)
-  const btcVolumeP = fetchBtcVolume().catch(warnNull('Binance BTC 成交量'));
+  // Coinbase BTC-USD 日成交量(2015-07 起,每页 300 天,约 14 个串行请求)
+  const btcVolumeP = fetchBtcVolume().catch(warnNull('Coinbase BTC 成交量'));
   // QQQ / BTC 现货与 BRK 链上:原先由 job 落库,改现拉(live/market 自带缓存,与 /api/vrp 共用一份)
   const qqqBarsP = track(['qqq', ...AD_KEYS, ...RP_KEYS], spotBars('QQQ', FRESH)).catch(warnNull('Yahoo QQQ'));
   // XLP(必需消费):只做攻防比值的防守腿
@@ -833,7 +833,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     put(out, breadthSec?.get(sector));
   });
   put('lmeCopper3m', lmeCopper ? fromHistoryStart(lmeCopper) : undefined);
-  // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2017-08 起全给
+  // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2015-07 起全给
   put('btcVolume', btcVolume ?? undefined);
   // CFLMI 不截 2018:源头 2008-07 起,全给(宏观从 1995 起,见 MACRO_HISTORY_START_DATE)
   put('lmiFlowUnemp', cflmi?.flowRate);

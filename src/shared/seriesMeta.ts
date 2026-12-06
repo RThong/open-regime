@@ -609,7 +609,7 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   btc: { ...daily('加密', 'BTC', '$', ['比特币', 'bitcoin']), weekends: true },
   btcSharpe1y: { ...daily('加密', 'BTC 1Y 滚动夏普', undefined, ['比特币', 'bitcoin']), weekends: true },
   btcVolume: {
-    ...daily('加密', 'BTC 现货日成交量 (Binance BTCUSDT)', '万 BTC', [
+    ...daily('加密', 'BTC 现货日成交量 (Coinbase BTC-USD)', '千 BTC', [
       '比特币',
       'bitcoin',
       '成交量',
@@ -753,7 +753,7 @@ export const DERIVED: Partial<Record<RegimeSeries, 'calc' | 'server'>> = {
   ecyDaily: 'server', // 100 / 日频 CAPE − 当日实际 10Y
   btcSharpe1y: 'server', // 滚动一年夏普
   btcSupplyDensity: 'server', // 7 日均线
-  btcVolume: 'server', // BTC 成交量 ÷ 1e4 → 万 BTC
+  btcVolume: 'server', // BTC 成交量 ÷ 1e3 → 千 BTC
   btcRealizedLoss: 'server', // 7 日已实现亏损 ÷ 持仓成本 × 100
   jpCallRate: 'server', // 日频拆借利率求月均
   jpDepositBeta: 'server', // 累计变动之比
