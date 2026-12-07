@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { btcCycle, liqAvailable } from './btcCycle';
+import { btcCycle, closedOnly, type CycleRow, liqAvailable } from './btcCycle';
 import { liquidityMarginal } from './liquidityMarginal';
 
 test('流动性可用日:周四发布当天可用;周四休市推到周五;联邦临时关门的周按登记', () => {
@@ -10,7 +10,12 @@ test('流动性可用日:周四发布当天可用;周四休市推到周五;联�
   expect(liqAvailable('2025-12-24')).toBe('2025-12-29');
 });
 
-// 验收点(研究脚本 scratchpad stage2.ts 的输出)用本机 dev server 实盘数据验;没开就跳过
+test('只用已收盘日线:当天 UTC 那根丢掉', () => {
+  const pts = ['2026-12-06', '2026-12-07', '2026-12-08'].map((date) => ({ date }));
+  expect(closedOnly(pts, '2026-12-08').map((p) => p.date)).toEqual(['2026-12-06', '2026-12-07']);
+});
+
+// 验收点(研究脚本 final2.ts 的输出)用本机 dev server 实盘数据验;没开就跳过
 type Pt = { date: string; value: number };
 const api = `http://localhost:${process.env.API_PORT ?? 3000}`;
 async function getJson<T>(path: string): Promise<T | undefined> {
@@ -28,11 +33,9 @@ const [regime, ust] = await Promise.all([
 const live = !!regime?.ohlc?.btc?.length && !!ust?.series['1Y']?.length;
 const rows = live
   ? btcCycle({
-      btc: regime.ohlc.btc.map((b) => ({ date: b.time, value: b.close })),
-      sharpe: regime.series.btcSharpe1y,
+      btc: closedOnly(regime.ohlc.btc.map((b) => ({ date: b.time, value: b.close }))),
       aviv: regime.series.btcAviv,
-      loss: regime.series.btcRealizedLoss,
-      fng: regime.series.cryptoFng,
+      density: regime.series.btcSupplyDensity,
       liq: liquidityMarginal({
         reserves: regime.series.reserves,
         repo: regime.series.repoUsage ?? [],
@@ -43,32 +46,49 @@ const rows = live
       }),
     })
   : [];
-function at(d: string) {
-  return rows.find((r) => r.date === d)!;
+function trade(d: string) {
+  const r = rows.find((x) => x.date === d);
+  return r?.trade && [r.trade.from, r.trade.to];
+}
+
+/** 固定币数记账(买入后不再平衡):收盘成交,单边 0.1% */
+function equity(rs: CycleRow[]) {
+  return rs.reduce(
+    (s, r) => {
+      const eq = s.cash + s.coins * r.close;
+      const want = ((r.tranche / 3) * eq) / r.close;
+      const dq = r.trade ? want - s.coins : 0;
+      const cash = s.cash - dq * r.close - Math.abs(dq) * r.close * 0.001;
+      const coins = s.coins + dq;
+      return { cash, coins, eq: cash + coins * r.close };
+    },
+    { cash: 1, coins: 0, eq: 1 },
+  );
 }
 
 describe.skipIf(!live)('验收点(实盘数据)', () => {
-  test('2025 顶:10-06 上升 + 流动性红、半仓;10-17 撤完;11-21 下跌', () => {
-    expect(at('2025-10-06')).toMatchObject({ stage: '上升', tags: ['流动性红'], score: 1, pos: 0.5 });
-    expect(at('2025-10-17')).toMatchObject({ score: -1, pos: 0 });
-    expect(at('2025-11-21')).toMatchObject({ stage: '下跌', pos: 0 });
+  test('两轮大底分批:2018-12-07 ①、2019-03-01 ②、2019-04-04 ③;2022-12-01 ①、2023-01-05 ②、2023-01-15 ③', () => {
+    expect(trade('2018-12-07')).toEqual([0, 1]);
+    expect(trade('2019-03-01')).toEqual([1, 2]);
+    expect(trade('2019-04-04')).toEqual([2, 3]);
+    expect(trade('2022-12-01')).toEqual([0, 1]);
+    expect(trade('2023-01-05')).toEqual([1, 2]);
+    expect(trade('2023-01-15')).toEqual([2, 3]);
   });
 
-  test('狂热型顶带过热;2021-11 漏(三票全在、无标签、满仓)', () => {
-    expect(['2017-12-17', '2021-04-14', '2024-03-14'].every((d) => at(d).tags.includes('过热'))).toBe(true);
-    expect(at('2021-11-10')).toMatchObject({ stage: '上升', tags: [], pos: 1 });
+  test('离场:2024-05-02 流动性红、2025-08-31 跌破 100 日线(2025-10 顶之前)、2026-11-07 跌破 100 日线', () => {
+    expect(trade('2024-05-02')).toEqual([3, 0]);
+    expect(trade('2025-08-31')).toEqual([3, 0]);
+    expect(trade('2026-11-07')).toEqual([3, 0]);
   });
 
-  test('2018-01 ~ 2026-12-07 分档回测净值 10.61(次日生效、单边 0.1%)', () => {
-    const ds = rows.filter((r) => r.date >= '2018-01-01' && r.date <= '2026-12-07');
-    const { eq } = ds.slice(0, -1).reduce(
-      (s, r, i) => {
-        const w = r.pos ?? 0;
-        const fee = 1 - 0.001 * Math.abs(w - s.pos);
-        return { pos: w, eq: s.eq * fee * (1 + w * (ds[i + 1].close / r.close - 1)) };
-      },
-      { pos: 0, eq: 1 },
-    );
-    expect(eq).toBeCloseTo(10.61, 1);
+  test('2026-06 AVIV 只擦过 0.6:不抄底', () => {
+    expect(rows.filter((r) => r.date >= '2026-01-01' && r.trade?.to === 1)).toEqual([]);
+  });
+
+  test('2018 起连续运行截取净值 ≈ 19.17(固定币数、单边 0.1%)', () => {
+    const before = equity(rows.filter((r) => r.date <= '2018-01-01')).eq;
+    const all = equity(rows.filter((r) => r.date <= '2026-12-06')).eq;
+    expect(all / before).toBeCloseTo(19.17, 1);
   });
 });

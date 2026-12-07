@@ -1,23 +1,17 @@
-// 「BTC › 周期」tab:页头 主阶段 + 标签 + 仓位(研究候选),下面各维度当前读数表;
-// 图上 BTC 价格叠仓位背景 + 阶段细带,下一格综合分走势。判定都在 shared/indicators/btcCycle,这里只取数和摆放。
+// 「BTC › 周期」tab:页头 当前仓位 + 最近一笔;「下一步等什么」表(加仓 / 离场条件逐条打勾);历次交易;
+// 图上 BTC 价格叠仓位背景。判定都在 shared/indicators/btcCycle,这里只取数和摆放。
 import { useMemo } from 'react';
 import type { Interval } from '../../hooks/interval';
 import { cn } from '../../lib/utils';
 import type { ChartDoc } from '../../views/chartDoc/chartDoc';
 import { DocChart } from '../../views/chartDoc/DocChart';
 import { requestKey, type SeriesRequest, useSeriesData } from '../../views/chartDoc/useSeriesData';
-import {
-  btcCycle,
-  CYCLE,
-  type CycleRow,
-  daysInStage,
-  type Position,
-  type Stage,
-  type Tag,
-} from '../../../shared/indicators/btcCycle';
+import { btcCycle, CYCLE, closedOnly, type CycleRow, type Tranche } from '../../../shared/indicators/btcCycle';
 import { liquidityMarginal } from '../../../shared/indicators/liquidityMarginal';
 
 const BTC = 'btc';
+/** 满仓 = 总资产的 1/5(用户 2026-12-08 定),页头按它换算各档占总资产多少 */
+const BUDGET = 0.2;
 
 export const BTC_CYCLE_DOC: ChartDoc = {
   v: 1,
@@ -31,46 +25,26 @@ export const BTC_CYCLE_DOC: ChartDoc = {
         { id: 'ly', series: BTC, scale: 'right', color: '#737373', title: 'BTC 周期', indicator: { id: 'btcCycle' } },
       ],
       desc: [
-        '整格背景 = 仓位(研究候选):绿 = 满仓、黄 = 半仓、灰 = 空仓;底部细带 = 主阶段(生效):绿 = 上升、黄 = 趋势破坏、红 = 下跌。',
-        `主阶段只看趋势:趋势票 ≥ 2 = 上升;≤ 1 且距 365 天最高收盘回撤浅于 ${CYCLE.ddDown * 100}% = 趋势破坏,深于它 = 下跌。新阶段连续 ${CYCLE.confirm} 天才生效。`,
+        '背景 = 仓位(研究候选):灰 = 空仓,绿色越深仓位越重(1/3 → 2/3 → 满仓)。底色只在日线画。',
         '',
-        '⚠️ 2014 起各阶段第一天往后看(只算窗口完整的;对照:任一天 90 天后中位 +6%):',
-        '上升 22 段,90 天后中位 +9%、180 天 +25%;趋势破坏 10 段,+30% / +38%(多是牛市回调,2025-10 破位初期也在这里,别读成「该卖」);下跌 17 段,−5% / −17%,63% 的段 90 天内再跌超 20%。段数少,只能看方向。',
-        '⚠️ 2021-11 的顶漏了:顶日三票全在、流动性中性、没有过热,一直满仓到 12 月才撤。不为这一个顶加专门规则(会过拟合)。',
-        '底色只在日线画。',
-      ].join('\n'),
-    },
-    {
-      id: 'score',
-      stretch: 0.5,
-      scales: [{ id: 'right', side: 'right' }],
-      layers: [
-        {
-          id: 'ls',
-          series: BTC,
-          scale: 'right',
-          color: '#737373',
-          title: '综合分',
-          indicator: { id: 'btcCycleScore' },
-        },
-      ],
-      desc: [
-        '综合分 = 趋势票(0 ~ 3:收盘 > 200 日均线、周 MACD DIF > DEA、1 年夏普 > 0)+ 流动性净分(−3 ~ +2,见「流动性 › 边际」)− 过热扣 1。',
-        '≥ 2 满仓、= 1 半仓、≤ 0 空仓。估值低 / 恐慌不加分:回测里拿它们加仓会接飞刀(2018 ~ 19 净值 0.62 → 0.35)。',
+        `抄底:① AVIV 连续 ${CYCLE.avivDays} 天 < ${CYCLE.aviv} → 1/3;② 已有 ①、在便宜区(AVIV 最后一次 < ${CYCLE.aviv} 后 ${CYCLE.zoneTail} 天内)、` +
+          `供应密度 ≥ ${CYCLE.density}% 且流动性净分比 ${CYCLE.turnWeeks} 周前高 → 2/3;` +
+          `③ 连续 ${CYCLE.maDays} 天收在 ${CYCLE.maIn} 和 ${CYCLE.maOut} 日线上 + 周 MACD 多 + 净分 ≥ 0 且不低于 ${CYCLE.weakWeeks} 周前 → 满仓。`,
+        `离场:满仓的趋势仓 = 净分 ≤ ${CYCLE.liqRed} 或连续 ${CYCLE.maDays} 天收在 ${CYCLE.maOut} 日线下;抄底仓 = 净分 ≤ ${CYCLE.liqRed}。` +
+          `净分 ≤ ${CYCLE.liqRed} 时不抄底;清仓后 ${CYCLE.cooldown} 天内不再买。`,
         '',
-        '⚠️ 研究候选,不是交易建议。2018 起回测(次日生效、单边手续费 0.1%、流动性按实际发布日、链上晚一天):年化 30%、最大回撤 −64%,买入持有 15% / −81%。',
-        '⚠️ 对门槛敏感:仓位门槛各降 / 升 1 分,年化 34% / 18%;过热扣分和「G 只计紧」都没有在各个子区间一致胜出。2025 这轮:09-18 撤半(117k)、10-16 撤完(108k)。',
-        '⚠️ 组合方式是看过 2025 顶之后定的,链上 / 恐贪用的是今天的历史快照(源头会重算),都不算样本外。',
+        '⚠️ 研究候选,不是交易建议。2012 起连续运行、固定币数记账、单边 0.1%:2018 起净值 19.2、最大回撤 −42%,买入持有 3.5 / −81%;每年 2 ~ 6 笔。',
+        `⚠️ 抄底很少触发:AVIV < ${CYCLE.aviv} 只在 2015、2018-19、2022-23 三轮熊市最深处出现;2020-03 那种 V 型急跌抓不到,等 ③。② 历史上只走过两次。`,
+        '⚠️ 卖得晚:2017 顶在 −57% 处才走(抛物线冲顶什么线都救不了),2021 两个顶在 −22% / −27%。',
+        '⚠️ 全部参数(0.6、7 天、100 日线、−2、28 天)是看着这段历史定的,不算样本外;链上 / 供应密度用的是今天的历史快照,源头会重算。',
       ].join('\n'),
     },
   ],
 };
 
 const LEGS = {
-  sharpe: 'btcSharpe1y',
   aviv: 'btcAviv',
-  loss: 'btcRealizedLoss',
-  fng: 'cryptoFng',
+  density: 'btcSupplyDensity',
   reserves: 'reserves',
   repo: 'repoUsage',
   sofr: 'sofr',
@@ -78,7 +52,7 @@ const LEGS = {
   y1: 'ust1y',
   y10: 'dgs10',
 };
-// weekends:BTC 7×24,周线按周日收盘切、200 日均线按日历日,去了周末就全错(工作日序列带上也无妨)
+// weekends:BTC 7×24,周线按周日收盘切、均线按日历日,去了周末就全错(工作日序列带上也无妨)
 const REQ = { shift: 0, daily: true, weekends: true } as const;
 const REQS: SeriesRequest[] = [...Object.values(LEGS), BTC].map((series) => ({ series, ...REQ }));
 
@@ -97,205 +71,197 @@ function useCycleRows(): CycleRow[] {
       y10: leg(LEGS.y10),
     });
 
-    return btcCycle({
-      btc: leg(BTC),
-      sharpe: leg(LEGS.sharpe),
-      aviv: leg(LEGS.aviv),
-      loss: leg(LEGS.loss),
-      fng: leg(LEGS.fng),
-      liq,
-    });
+    return btcCycle({ btc: closedOnly(leg(BTC)), aviv: leg(LEGS.aviv), density: leg(LEGS.density), liq });
   }, [points]);
 }
 
-const STAGE_CLS: Record<Stage, string> = {
-  上升: 'bg-green-500/20 text-green-400',
-  趋势破坏: 'bg-amber-500/20 text-amber-400',
-  下跌: 'bg-red-500/20 text-red-400',
-};
-const TAG_CLS: Record<Tag, string> = {
-  过热: 'bg-red-500/20 text-red-400',
-  流动性红: 'bg-red-500/20 text-red-400',
-  低估: 'bg-green-500/20 text-green-400',
-  投降: 'bg-sky-500/20 text-sky-300',
-};
-const POS_LABEL: Record<Position, { text: string; cls: string }> = {
-  1: { text: '满仓', cls: 'bg-green-500/20 text-green-400' },
-  0.5: { text: '半仓', cls: 'bg-amber-500/20 text-amber-400' },
+const POS_LABEL: Record<Tranche, { text: string; cls: string }> = {
   0: { text: '空仓', cls: 'bg-neutral-500/20 text-neutral-300' },
+  1: { text: '1/3', cls: 'bg-green-500/15 text-green-400' },
+  2: { text: '2/3', cls: 'bg-green-500/25 text-green-400' },
+  3: { text: '满仓', cls: 'bg-green-500/35 text-green-300' },
 };
 
 function Pill({ cls, children }: { cls: string; children: React.ReactNode }) {
   return <span className={cn('rounded px-1.5 py-0.5 text-sm font-medium', cls)}>{children}</span>;
 }
 
-function signed(x: number, digits = 0) {
-  return `${x > 0 ? '+' : ''}${x.toFixed(digits)}`;
+function k(x: number) {
+  return `${(x / 1000).toFixed(1)}k`;
 }
 
 function pct(x: number) {
-  return `${signed(x * 100)}%`;
+  return `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)}%`;
 }
 
 function Header({ rows }: { rows: CycleRow[] }) {
   const last = rows.at(-1);
-  if (!last?.stage) return null;
-  const { votes, liq, score, pos } = last;
-  const nVotes = votes ? Object.values(votes).filter(Boolean).length : undefined;
-  const hot = Object.values(last.hot).some(Boolean);
-  // 原始与生效不同 = 待确认(连续 3 天才生效)
-  const pendingStage = last.rawStage && last.rawStage !== last.stage ? `今天原始:${last.rawStage}(待确认)` : '';
-  const pendingTags = [
-    ...last.rawTags.filter((t) => !last.tags.includes(t)).map((t) => `+${t}`),
-    ...last.tags.filter((t) => !last.rawTags.includes(t)).map((t) => `−${t}`),
-  ];
-  const breakdown =
-    score === undefined || nVotes === undefined || !liq
-      ? '数据不足'
-      : `综合分 ${score} = 趋势 ${nVotes} ${liq.net < 0 ? '−' : '+'} 流动性 ${Math.abs(liq.net)}${hot ? ' − 过热 1' : ''}`;
+  const lastTrade = rows.findLast((r) => r.trade);
+  if (!last) return null;
+  const pos = POS_LABEL[last.tranche];
+  const share = (last.tranche / 3) * BUDGET;
 
   return (
     <div className="shrink-0 px-3 pt-3 pb-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-xs text-neutral-500">主阶段</span>
-        <Pill cls={STAGE_CLS[last.stage]}>{last.stage}</Pill>
-        <span className="text-xs text-neutral-500">已持续 {daysInStage(rows)} 天</span>
-        <span className="ml-2 text-xs text-neutral-500">标签</span>
-        {last.tags.length ? (
-          last.tags.map((t) => (
-            <Pill key={t} cls={TAG_CLS[t]}>
-              {t}
-            </Pill>
-          ))
-        ) : (
-          <span className="text-sm text-neutral-500">无</span>
-        )}
-        <span className="ml-2 text-xs text-neutral-500">仓位</span>
-        {pos !== undefined && <Pill cls={POS_LABEL[pos].cls}>{POS_LABEL[pos].text}</Pill>}
+        <span className="text-xs text-neutral-500">仓位</span>
+        <Pill cls={pos.cls}>{pos.text}</Pill>
+        <span className="text-sm text-neutral-300">占总资产 {(share * 100).toFixed(1)}%</span>
+        {last.kind && <span className="text-xs text-neutral-400">{last.kind === 'trend' ? '趋势仓' : '抄底仓'}</span>}
         <span className="rounded border border-neutral-700 px-1 text-[10px] text-neutral-400">研究候选</span>
-        <span className="text-sm text-neutral-300">{breakdown}</span>
+        {lastTrade?.trade && (
+          <span className="text-sm text-neutral-300">
+            最近一笔 {lastTrade.date} 在 {k(lastTrade.close)}:{POS_LABEL[lastTrade.trade.from].text} →{' '}
+            {POS_LABEL[lastTrade.trade.to].text}({lastTrade.trade.why})
+          </span>
+        )}
       </div>
       <div className="mt-1 text-xs text-neutral-500">
-        截至 {last.date}(UTC 日收盘;盘中会变)
-        {pendingStage && ` · ${pendingStage}`}
-        {pendingTags.length > 0 && ` · 今天原始标签 ${pendingTags.join(' ')}(待确认)`} ·
-        阶段与标签只作描述,仓位只看趋势和流动性(过热扣 1)
+        截至 {last.date} 收盘(只用已收盘的 UTC 日线;满仓 = 总资产 {BUDGET * 100}%,按当天收盘价成交)
       </div>
     </div>
   );
 }
 
-const HIT = 'text-red-400';
-const OK = 'text-green-400';
+type Check = { name: string; ok: boolean; detail: string };
 
-function Mark({ on }: { on: boolean }) {
-  return <span className={on ? OK : HIT}>{on ? '✓' : '✗'}</span>;
+/** 当前状态下「下一步等什么」:加仓条件、离场条件、限制,逐条打勾 */
+function checks(r: CycleRow): { group: string; items: Check[] }[] {
+  const net = r.liq?.net;
+  const n4 = r.liq?.net4;
+  const n8 = r.liq?.net8;
+  const red = net !== undefined && net <= CYCLE.liqRed;
+  const has = (x: number | undefined): x is number => x !== undefined;
+  const liqDetail = r.liq ? `净分 ${net}(4 周前 ${n4 ?? '—'},8 周前 ${n8 ?? '—'};截至周三 ${r.liq.date})` : '数据不足';
+
+  const stepOne: Check = {
+    name: `① AVIV 连续 ${CYCLE.avivDays} 天 < ${CYCLE.aviv}`,
+    ok: r.cheapDays >= CYCLE.avivDays,
+    detail: `AVIV ${r.aviv?.toFixed(3) ?? '—'}(前一天),已连续 ${r.cheapDays} / ${CYCLE.avivDays} 天`,
+  };
+  const stepTwo: Check[] = [
+    { name: '② 在便宜区内', ok: !!r.zoneUntil, detail: r.zoneUntil ? `有效到 ${r.zoneUntil}` : '不在' },
+    {
+      name: `② 供应密度 ≥ ${CYCLE.density}%`,
+      ok: has(r.density) && r.density >= CYCLE.density,
+      detail: `${r.density?.toFixed(1) ?? '—'}%(7 日均线,前一天)`,
+    },
+    {
+      name: `② 流动性净分 > ${CYCLE.turnWeeks} 周前`,
+      ok: has(net) && has(n4) && net > n4,
+      detail: liqDetail,
+    },
+  ];
+  const stepThree: Check[] = [
+    {
+      name: `③ 连续 ${CYCLE.maDays} 天收在 ${CYCLE.maIn} / ${CYCLE.maOut} 日线上`,
+      ok: r.aboveDays >= CYCLE.maDays,
+      detail:
+        has(r.ma200) && has(r.ma100)
+          ? `收盘 ${k(r.close)} vs ${CYCLE.maIn} 日 ${k(r.ma200)}(${pct(r.close / r.ma200 - 1)})/ ${CYCLE.maOut} 日 ${k(r.ma100)}(${pct(r.close / r.ma100 - 1)}),已连续 ${r.aboveDays} 天`
+          : '数据不足',
+    },
+    {
+      name: '③ 周 MACD 多',
+      ok: !!r.week && r.week.dif > r.week.dea,
+      detail: r.week
+        ? `DIF ${Math.round(r.week.dif)} vs DEA ${Math.round(r.week.dea)}(周日 ${r.week.date})`
+        : '数据不足',
+    },
+    {
+      name: `③ 流动性净分 ≥ 0 且 ≥ ${CYCLE.weakWeeks} 周前`,
+      ok: has(net) && has(n8) && net >= 0 && net >= n8,
+      detail: liqDetail,
+    },
+  ];
+  const liqExit: Check = { name: `流动性净分 ≤ ${CYCLE.liqRed}`, ok: red, detail: liqDetail };
+  const maExit: Check = {
+    name: `连续 ${CYCLE.maDays} 天收在 ${CYCLE.maOut} 日线下`,
+    ok: r.belowDays >= CYCLE.maDays,
+    detail: has(r.ma100)
+      ? `收盘 ${k(r.close)} vs ${k(r.ma100)}(${pct(r.close / r.ma100 - 1)}),已连续 ${r.belowDays} 天`
+      : '数据不足',
+  };
+  const limits: Check[] = [
+    { name: `流动性红(净分 ≤ ${CYCLE.liqRed})时不抄底`, ok: red, detail: liqDetail },
+    {
+      name: `清仓后 ${CYCLE.cooldown} 天冷却`,
+      ok: r.cooldownLeft > 0,
+      detail: r.cooldownLeft ? `还剩 ${r.cooldownLeft} 天` : '不在冷却',
+    },
+  ];
+
+  // 各档要看的:空仓等 ① 或 ③;1/3 等 ② 或 ③;2/3 等 ③;抄底仓防流动性红;满仓看两条离场
+  const byTranche: Record<Tranche, { group: string; items: Check[] }[]> = {
+    0: [
+      { group: '抄底(全部满足 → 1/3)', items: [stepOne] },
+      { group: '趋势(全部满足 → 满仓)', items: stepThree },
+      { group: '限制(亮 = 挡住买入)', items: limits },
+    ],
+    1: [
+      { group: '加仓(全部满足 → 2/3)', items: stepTwo },
+      { group: '趋势(全部满足 → 满仓)', items: stepThree },
+      { group: '离场(亮 = 清仓)', items: [liqExit] },
+    ],
+    2: [
+      { group: '趋势(全部满足 → 满仓)', items: stepThree },
+      { group: '离场(亮 = 清仓)', items: [liqExit] },
+    ],
+    3: [{ group: '离场(任一亮 = 清仓)', items: [liqExit, maExit] }],
+  };
+
+  return byTranche[r.tranche];
 }
 
-type Line = { name: string; cells: (r: CycleRow) => React.ReactNode };
-
-const LINES: Line[] = [
-  {
-    name: '趋势 · 均线',
-    cells: (r) =>
-      r.ma !== undefined && (
-        <>
-          <Mark on={r.close > r.ma} /> 收盘 {Math.round(r.close)} vs 200 日均线 {Math.round(r.ma)}(
-          {pct(r.close / r.ma - 1)})
-        </>
-      ),
-  },
-  {
-    name: '趋势 · 周 MACD',
-    cells: (r) =>
-      r.week && (
-        <>
-          <Mark on={r.week.dif > r.week.dea} /> DIF {Math.round(r.week.dif)} vs DEA {Math.round(r.week.dea)}(截至周日{' '}
-          {r.week.date})
-        </>
-      ),
-  },
-  {
-    name: '趋势 · 1 年夏普',
-    cells: (r) =>
-      r.sharpe !== undefined && (
-        <>
-          <Mark on={r.sharpe > 0} /> {r.sharpe.toFixed(2)}(&gt; 0 算一票)
-        </>
-      ),
-  },
-  {
-    name: '回撤',
-    cells: (r) => (
-      <>
-        距 365 天最高收盘 {pct(r.dd)}(深于 {CYCLE.ddDown * 100}% = 下跌,只作描述)
-      </>
-    ),
-  },
-  {
-    name: '流动性',
-    cells: (r) =>
-      r.liq && (
-        <>
-          净分 <span className={r.liq.net < 0 ? HIT : r.liq.net > 0 ? OK : ''}>{signed(r.liq.net)}</span>,{r.liq.reds}{' '}
-          维紧(截至周三 {r.liq.date};净分 ≤ {CYCLE.liqRedNet} 或两维紧 = 流动性红)
-        </>
-      ),
-  },
-  {
-    name: '过热(任一扣 1)',
-    cells: (r) => (
-      <>
-        {[
-          ['夏普', r.sharpe?.toFixed(2), `> ${CYCLE.sharpeHot}`, r.hot.sharpe],
-          ['AVIV', r.aviv?.toFixed(2), `> ${CYCLE.avivHot}`, r.hot.aviv],
-          ['周 RSI', r.week?.rsi?.toFixed(0), `> ${CYCLE.wRsiHot}`, r.hot.rsi],
-          ['恐贪', r.fng?.toFixed(0), `≥ ${CYCLE.fngHot}`, r.hot.fng],
-        ].map(([name, v, th, on]) => (
-          <span key={String(name)} className={cn('mr-3', on && HIT)}>
-            {name} {v ?? '—'}({th})
-          </span>
-        ))}
-      </>
-    ),
-  },
-  {
-    name: '低估 / 投降',
-    cells: (r) => (
-      <>
-        <span className={cn('mr-3', r.aviv !== undefined && r.aviv < CYCLE.avivCheap && OK)}>
-          AVIV {r.aviv?.toFixed(2) ?? '—'}(&lt; {CYCLE.avivCheap} = 低估)
-        </span>
-        <span className={cn('mr-3', r.loss !== undefined && r.loss > CYCLE.lossPanic && OK)}>
-          已实现亏损 {r.loss?.toFixed(2) ?? '—'}%(&gt; {CYCLE.lossPanic}% = 投降)
-        </span>
-        <span className={cn(r.fng !== undefined && r.fng <= CYCLE.fngPanic && OK)}>
-          恐贪 {r.fng?.toFixed(0) ?? '—'}(≤ {CYCLE.fngPanic} = 投降)
-        </span>
-        <span className="ml-3 text-neutral-500">不加分:拿来加仓会接飞刀</span>
-      </>
-    ),
-  },
-];
-
-function DimTable({ rows }: { rows: CycleRow[] }) {
+function NextTable({ rows }: { rows: CycleRow[] }) {
   const last = rows.at(-1);
   if (!last) return null;
 
   return (
     <div className="shrink-0 px-3 pt-2 pb-1 text-xs">
+      <div className="mb-1 text-neutral-400">下一步等什么</div>
       <table className="w-full">
         <tbody>
-          {LINES.map((l) => (
-            <tr key={l.name} className="border-t border-neutral-800">
-              <td className="w-32 py-1 text-neutral-400">{l.name}</td>
-              <td className="text-neutral-300">{l.cells(last) || '数据不足'}</td>
-            </tr>
-          ))}
+          {checks(last).flatMap(({ group, items }) =>
+            items.map((c, i) => (
+              <tr key={`${group}${c.name}`} className="border-t border-neutral-800">
+                <td className="w-44 py-1 text-neutral-500">{i === 0 ? group : ''}</td>
+                <td className="w-64 text-neutral-300">
+                  <span className={c.ok ? 'text-green-400' : 'text-neutral-600'}>{c.ok ? '●' : '○'}</span> {c.name}
+                </td>
+                <td className="text-neutral-400">{c.detail}</td>
+              </tr>
+            )),
+          )}
         </tbody>
       </table>
-      <div className="mt-1 text-neutral-500">链上(AVIV、已实现亏损)取前一天的值:当天 UTC 那点是盘中值。</div>
     </div>
+  );
+}
+
+function Trades({ rows }: { rows: CycleRow[] }) {
+  const trades = rows.filter((r) => r.trade && r.date >= '2016-01-01').reverse();
+
+  return (
+    <details className="shrink-0 px-3 pt-1 pb-1 text-xs">
+      <summary className="cursor-pointer text-neutral-400">历次交易(2016 起 {trades.length} 笔,新的在上)</summary>
+      <div className="max-h-48 overflow-y-auto">
+        <table className="w-full">
+          <tbody>
+            {trades.map((r) => (
+              <tr key={r.date} className="border-t border-neutral-800 text-neutral-300">
+                <td className="w-24 py-0.5">{r.date}</td>
+                <td className="w-20 text-right tabular-nums">{k(r.close)}</td>
+                <td className="w-28 pl-3">
+                  {POS_LABEL[r.trade!.from].text} → {POS_LABEL[r.trade!.to].text}
+                </td>
+                <td className="text-neutral-400">{r.trade!.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
@@ -305,7 +271,8 @@ export function BtcCycle({ interval }: { interval: Interval }) {
   return (
     <div className="flex h-full flex-col">
       <Header rows={rows} />
-      <DimTable rows={rows} />
+      <NextTable rows={rows} />
+      <Trades rows={rows} />
       <div className="min-h-0 flex-1">
         <DocChart doc={BTC_CYCLE_DOC} interval={interval} />
       </div>
