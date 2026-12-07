@@ -1,4 +1,4 @@
-// 「流动性 › 边际」tab:顶部净分 7 格方块(一眼看现在)+ Q 水量 / G 分布 / P 水温三维当前表;
+// 「流动性 › 边际」tab:顶部净分 6 格方块(一眼看现在)+ Q 水量 / G 分布 / P 水温三维当前表;
 // 图上净分走势 + 三条历史色带,底下一格 BTC 价格只作对照(不叠背景)。
 // 规格见 docs/liquidity-marginal-panel-handoff.md;判定都在 shared/indicators/liquidityMarginal,这里只取数和摆放。
 import { useMemo } from 'react';
@@ -47,12 +47,14 @@ export const LIQUIDITY_MARGINAL: ChartDoc = {
       scales: [{ id: 'right', side: 'right' }],
       layers: [{ id: 'ln', series: SRC, scale: 'right', color: '#737373', title: '净分', indicator: { id: 'liqNet' } }],
       desc: [
-        '定义:净分 = 松的维数 − 紧的维数(Q / G / P 的生效状态,三维等权,不拟合权重),−3(三维都紧)… +3(三维都松)。',
+        '定义:净分 = Q、P 的生效状态(松 +1 / 紧 −1)+ G 只计紧(紧 −1,平 / 松都算 0),三维等权、不拟合权重,−3(三维都紧)… +2(Q、P 都松)。',
+        '为什么 G 不计松:准备金充裕时 SOFR 天然压在 IORB 下、没人借回购,G 判松不带信息(2019-04 起近一半的周判松);G 由紧恢复照样让净分 +1。G 色带照旧显示松。',
         '看走势:往下 = 边际在收紧,往上 = 在放松。',
         '',
         '⚠️ 净分不等于双红:Q、G 紧而 P 松(降息 + 缩表,2025-09-17 ~ 10-08)净分只有 −1。双红看页头的「双红」标记,或三条色带是否同时变红。',
-        '⚠️ 一维紧(−1)时噪音大,历史表现和中性差不多;有分量的是两维同紧(−2)。松的一侧不单调:+2 的周里一大段是 2021 年 QE 末期(BTC 见顶),13 周后中位反而不如 +1。',
-        '+3 只出现过 2019-08 和 2020-03 ~ 04(联储救市);−3 从没出现过。',
+        '⚠️ 2019-04 起(G 从这时才有;页头「历史同分」按 2018 起算,数字会略有出入)(BTC 13 周后中位 / 跌超 10% 占比):−2 −13% / 59%,−1 +2%,0 +13%,+1 +13%,+2 +35%。各档单调,有分量的是两维同紧(−2)。',
+        '⚠️ 2019 ~ 2021 灌水期这格解释不了 BTC(秩相关约 −0.1):钱多到溢出时三维都在报「够」,市场跟的是增量快慢与长端利率,不在这里。',
+        '−3 从没出现过。',
       ].join('\n'),
     },
     {
@@ -216,7 +218,7 @@ function ChangeRow({ rows }: { rows: LiqRow[] }) {
   );
 }
 
-// 7 格方块:−3 三维都紧 … +3 三维都松,当前那格点亮
+// 6 格方块:−3 三维都紧 … +2 Q、P 都松(G 只计紧),当前那格点亮
 const SCORE_CELLS = [
   { score: -3, label: '极紧', cls: 'bg-red-700' },
   { score: -2, label: '收紧', cls: 'bg-red-500' },
@@ -224,7 +226,6 @@ const SCORE_CELLS = [
   { score: 0, label: '中性', cls: 'bg-neutral-400' },
   { score: 1, label: '偏松', cls: 'bg-green-300' },
   { score: 2, label: '宽松', cls: 'bg-green-500' },
-  { score: 3, label: '极松', cls: 'bg-green-700' },
 ];
 
 function pctText(x: number) {
@@ -279,7 +280,7 @@ function ScoreHeader({ rows, stats }: { rows: LiqRow[]; stats: Map<number, Score
         </span>
       </div>
       <div className="mt-1 text-xs text-neutral-500">
-        {history} · 已持续 {weeksInNet(rows)} 周 · 截至 {last.date}(周三)· 净分只数维数、不加权,三维不同向看下表
+        {history} · 已持续 {weeksInNet(rows)} 周 · 截至 {last.date}(周三)· 净分不加权、G 只计紧,三维不同向看下表
       </div>
     </div>
   );

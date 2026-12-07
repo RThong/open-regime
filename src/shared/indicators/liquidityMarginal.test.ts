@@ -100,11 +100,23 @@ describe.skipIf(!live)('Q / G 加 2 周确认后(2026-12-04 用户定)', () => {
     expect(at('2026-12-02').reds).toBe(1);
   });
 
-  test('净分 = 松的维数 − 紧的维数,不等于双红:2025-09-17 Q、G 紧而 P 松 → −1', () => {
+  test('净分(Q / P 松紧 + G 只计紧)不等于双红:2025-09-17 Q、G 紧而 P 松 → −1', () => {
     expect(at('2025-09-17')).toMatchObject({ reds: 2 });
     expect(netScore(at('2025-09-17'))).toBe(-1);
     expect(netScore(at('2025-11-05'))).toBe(-2);
     expect(netScore(at('2026-12-02'))).toBe(-1);
+  });
+});
+
+describe.skipIf(!live)('净分里 G 只计紧(2026-12-07 用户定)', () => {
+  test('G 松不加分:净分到不了 +3;2024-02-28 Q 平、G 松、P 紧:原来 G 松把 P 紧抵消成 0,现在是 −1', () => {
+    expect(rows.some((r) => netScore(r) === 3)).toBe(false);
+    expect(rows.some((r) => r.g?.state === 1 && r.q?.state === 1 && r.p?.state === 1)).toBe(true);
+    expect(netScore(at('2024-02-28'))).toBe(-1);
+  });
+
+  test('G 由紧恢复照样 +1:2026-01-21 G 紧 → 平,净分 −1 → 0', () => {
+    expect([netScore(at('2026-01-14')), netScore(at('2026-01-21'))]).toEqual([-1, 0]);
   });
 });
 

@@ -213,11 +213,14 @@ export function weeksInState(rows: LiqRow[], dim: Dim): number {
 }
 
 /**
- * 净分 = 松的维数 − 紧的维数(三维等权,不拟合权重),−3 ~ +3。
+ * 净分 = Q + P 的生效状态 + G 只计紧(三维等权,不拟合权重),−3 ~ +2。
+ * G 只计紧(2026-12-07 用户定):准备金充裕时 SOFR 天然压在 IORB 下、回购用量为 0,G 判松不带信息
+ * (2019-04 起 49% 的周判松,2021 年 QE 末期白加一分,+2 档 BTC 13 周后中位反而不如 +1)。改后各档单调,
+ * 秩相关 0.19 → 0.24;G 由紧恢复照样 −1 → 0,只丢「平 → 松」那一步。G 色带与三维表照旧显示松。
  * ⚠️ 不等于双红:Q、G 紧而 P 松(降息 + 缩表,2025-09-17 ~ 10-08)净分只有 −1,双红要另外看
  */
 export function netScore(r: LiqRow): number {
-  return (r.q?.state ?? 0) + (r.g?.state ?? 0) + (r.p?.state ?? 0);
+  return (r.q?.state ?? 0) + Math.min(r.g?.state ?? 0, 0) + (r.p?.state ?? 0);
 }
 
 export function weeksInNet(rows: LiqRow[]): number {
@@ -269,7 +272,7 @@ export function scoreHistory(
   const done = scored.filter((r) => shift(r.date, 2 + 7 * weeks) <= last && px(shift(r.date, 2)));
 
   return new Map(
-    [-3, -2, -1, 0, 1, 2, 3].map((score) => {
+    [-3, -2, -1, 0, 1, 2].map((score) => {
       const rets = done
         .filter((r) => r.score === score)
         .map((r) => px(shift(r.date, 2 + 7 * weeks)) / px(shift(r.date, 2)) - 1);
@@ -415,13 +418,13 @@ export const LIQ_P = liqDef(
   (rows, days) => [weekly(rows, (r) => r.p?.chg), weekly(rows, (r) => r.p?.dsp), ...bandPoints(rows, days, 'p')],
 );
 
-// 净分历史:-3 三维紧 … +3 三维松,只在周三出点
+// 净分历史:-3 三维紧 … +2 Q、P 松(G 只计紧),只在周三出点
 export const LIQ_NET = liqDef(
   '流动性净分',
   () => [
     {
       key: 'net',
-      title: '净分(松的维数 − 紧的维数)',
+      title: '净分(Q + P + G 只计紧)',
       color: '#737373',
       kind: 'line',
       linewidth: 2,
