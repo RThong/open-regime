@@ -238,7 +238,7 @@ function classFlags(pts: LinePoint[], k: number): LinePoint[] {
 }
 
 /**
- * 整张图的线(含计算图层的第二条腿)都是 7×24 序列(BTC、GPU 租赁价这类周末也有数的):取数时保留周末。
+ * 整张图的线(含计算图层的第二条腿、指标的序列参数,声明了 legsOffAxis 的除外)都是 7×24 序列(BTC、GPU 租赁价这类周末也有数的):取数时保留周末。
  * 混了工作日序列才去周末 —— 共用一条时间轴,周末点会让工作日序列在周六日留空档;全是 7×24 时去掉反而丢了真实读数
  * (周 / 月线也会从周日收盘变成周五收盘)。只认注册表静态标的 weekends;Yahoo 任意代码要拿到数据才知道,不算
  */
@@ -247,7 +247,9 @@ export function allSevenDay(doc: ChartDoc): boolean {
     p.layers.flatMap((l) => [
       l.series,
       ...(l.calc ? [l.calc.series] : []),
-      ...(l.indicator ? seriesInputs(l.indicator.id, l.indicator.inputs).map(([, s]) => s) : []),
+      ...(l.indicator && !INDICATORS[l.indicator.id].legsOffAxis
+        ? seriesInputs(l.indicator.id, l.indicator.inputs).map(([, s]) => s)
+        : []),
     ]),
   );
   return ids.length > 0 && ids.every((id) => seriesDef(id)?.weekends);

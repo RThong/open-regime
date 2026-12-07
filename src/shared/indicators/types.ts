@@ -74,6 +74,11 @@ type Base = {
   inputs?: Record<string, InputSpec>;
   /** 'D' = 固定在日线上算,周 / 月线取每期最后一个值(同 Pine indicator(timeframe = "D"));缺省按图上的点算 */
   timeframe?: 'D';
+  /**
+   * 序列参数只参与计算、输出全按源线的日期出点:判整张图是不是 7×24 时不算这些腿(BTC 周期的流动性腿是工作日序列,
+   * 算进来会让整张图去周末、周线切不到周日)。缺省算:攻防的比值落在两条腿的共同日期上
+   */
+  legsOffAxis?: true;
 };
 /** 输入是一条线(画在图上的点,当收盘价用) */
 export type CloseDef = Base & {

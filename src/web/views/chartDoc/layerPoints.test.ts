@@ -499,11 +499,14 @@ describe('攻防指标(序列参数 + 固定日线 + 类别背景)', () => {
     ]);
   });
 
-  test('allSevenDay:序列参数也算进来', () => {
+  test('allSevenDay:序列参数也算进来(声明 legsOffAxis 的除外)', () => {
     const btc = pane([{ series: 'btc', indicator: { id: 'attackDefense', inputs: { off: 'btc' } } }]);
     expect(allSevenDay({ v: 1, panes: [btc] })).toBe(true);
     const mixed = pane([{ series: 'btc', indicator: { id: 'attackDefense' } }]);
     expect(allSevenDay({ v: 1, panes: [mixed] })).toBe(false);
+    // BTC 周期的腿(准备金等)只参与计算,不让整张图去周末
+    const cycle = pane([{ series: 'btc', indicator: { id: 'btcCycle' } }]);
+    expect(allSevenDay({ v: 1, panes: [cycle] })).toBe(true);
   });
 });
 

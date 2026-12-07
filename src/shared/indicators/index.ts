@@ -5,6 +5,7 @@
 // 服务端报警 / 回测也能直接用同一份定义
 import { ATTACK_DEFENSE } from './attackDefense';
 import { BB } from './bb';
+import { BTC_CYCLE, BTC_CYCLE_SCORE } from './btcCycle';
 import { EMA, YEAR_EMA } from './ema';
 import { LIQ_G, LIQ_NET, LIQ_P, LIQ_Q } from './liquidityMarginal';
 import { MACD } from './macd';
@@ -36,11 +37,13 @@ export type IndicatorId =
   | 'liqQ'
   | 'liqG'
   | 'liqP'
-  | 'liqNet';
+  | 'liqNet'
+  | 'btcCycle'
+  | 'btcCycleScore';
 /**
  * 编辑器「加指标」菜单列的(JSON 校验认 INDICATORS 的全部键)。攻防不进:快线按均线 ×(1 ± 带宽)判、ZigZag 按百分比反转,
  * 都要比值为正;对穿 0 的线(VRP、利差)加会出假信号。轮动阶段也不进:规则围着 QQQ / VIX / HY 写死,加在别的线上没意义。
- * 流动性边际三维(liqQ / liqG / liqP / liqNet)同理,腿和规则都写死。都只在固定面板用,「在编辑器中打开」后照样能改参数
+ * 流动性边际三维(liqQ / liqG / liqP / liqNet)、BTC 周期(btcCycle / btcCycleScore)同理,腿和规则都写死。都只在固定面板用,「在编辑器中打开」后照样能改参数
  */
 export const INDICATOR_IDS: readonly IndicatorId[] = ['ema', 'bb', 'macd', 'rsi', 'volume'];
 
@@ -55,6 +58,8 @@ export const INDICATORS: Record<Exclude<IndicatorId, 'volume'>, CloseDef> & Reco
   liqG: LIQ_G,
   liqP: LIQ_P,
   liqNet: LIQ_NET,
+  btcCycle: BTC_CYCLE,
+  btcCycleScore: BTC_CYCLE_SCORE,
   volume: VOLUME,
 };
 
