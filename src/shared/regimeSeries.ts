@@ -109,7 +109,7 @@ export const REGIME_SERIES = [
   'qqq',
   'btc',
   'btcSharpe1y',
-  // Coinbase BTC-USD 日成交量(千 BTC,2015-07 起),「BTC › 现货/夏普」成交量柱。见 fetchers/coinbaseVolume
+  // Coinbase BTC-USD 日成交量(千 BTC,2015-07 起),「BTC › 市场」成交量柱。见 fetchers/coinbaseVolume
   'btcVolume',
   // BTC ±5% 已实现供应密度 7 日均线(cryptoDaily 写原始日值,BRK supply_density 序列)。见 fetchers/brkSupplyDensity。
   'btcSupplyDensity',
@@ -120,6 +120,8 @@ export const REGIME_SERIES = [
   'btcAviv',
   // BTC 已实现亏损 7 日合计 ÷ 持仓成本(%,BRK 两条现成序列相除):链上真割肉的量。见 fetchers/brkSupplyDensity
   'btcRealizedLoss',
+  // CoinMarketCap 加密恐惧贪婪指数(0~100,2023-06 起),「BTC › 市场」末格。见 fetchers/cmcFearGreed
+  'cryptoFng',
   // 周末标记(0/1,日期同 BTC 日线):BTC 各格的灰色背景带
   'weekendFlag',
   // 攻防(「特色指标 › 攻防」,见 shared/indicators/attackDefense):XLP / QQQ 比值、20 日均线,

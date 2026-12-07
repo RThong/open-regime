@@ -6,6 +6,7 @@ import { createFredFetcher } from '../fetchers/fred';
 import { createEiaFetcher, EIA_HISTORY_START } from '../fetchers/eia';
 import { fetchCboeIndexAsQuotes } from '../fetchers/cboeIndex';
 import { fetchFearGreed } from '../fetchers/cnnFearGreed';
+import { fetchCmcFearGreed } from '../fetchers/cmcFearGreed';
 import { createYahooFetcher } from '../fetchers/yahoo';
 import { fetchJgbCurve } from '../fetchers/mofJgb';
 import { fetchJgbVix } from '../fetchers/jpxJgbVix';
@@ -303,6 +304,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     rxm: cboeSeries('RXM'),
     spx: cboeSeries('SPX'),
     fng: fetchFearGreed(),
+    cryptoFng: fetchCmcFearGreed(),
     // 债市波动率 MOVE:日线 + meta 当日点(Yahoo 的 close 会整段返回 null,详见 fetchers/moveIndex)。
     // 库里还有 daily job 攒的补丁,在下方 db 段合并。
     move: fetchMoveSeries(new Date(0)).then((r) => r.points),
@@ -630,6 +632,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     cor3m: 'cor3m',
     vixeq: 'vixeq',
     fng: 'fng',
+    cryptoFng: 'cryptoFng',
     vix6m: 'vix6m',
     reverseRepo: 'rrp',
     repoUsage: 'rpo',

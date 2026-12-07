@@ -200,6 +200,19 @@ export const ALERT_RULES = [
     ],
     0.2,
   ),
+  // 2026-12-07 定(CMC 口径,2023-06 起):10 / 85 各占约 2% 的日子。样本不到一轮,方向不定(≥85 两段之后都还涨了
+  // 约一成,但 2024-03 那段贴着阶段顶),上端用琥珀色、不用风险红
+  lvl(
+    'cryptoFng',
+    'btc',
+    'CMC 加密恐惧贪婪(10 以下极度恐惧 / 85 以上极度贪婪)',
+    one('cryptoFng'),
+    [
+      { price: 10, title: '极度恐惧 10', color: '#22c55e', tint: 'below' },
+      { price: 85, title: '极度贪婪 85', color: '#f59e0b', tint: 'above' },
+    ],
+    3,
+  ),
   lvl(
     'btcSupplyDensity',
     'btcOnchain',

@@ -54,7 +54,7 @@ export const MARKET_CATALOG: MarketAsset[] = [
     secondExpiry: true,
   },
   {
-    // 刻意**不配 tab**:BTC 的格子全在「BTC」竖视角里(现货/夏普 + 期权),不进「期权」视角的横 tab 条。
+    // 刻意**不配 tab**:BTC 的格子全在「BTC」竖视角里(市场 + 链上 + 期权),不进「期权」视角的横 tab 条。
     // 分散在两处的代价是实际踩过的 —— 同一个标的两个入口,现货那格的口径/轴各改一处就漂。
     underlying: 'BTC',
     optionSource: 'deribit',

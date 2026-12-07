@@ -649,6 +649,17 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     ]),
     weekends: true,
   },
+  cryptoFng: {
+    ...daily('加密', '加密恐惧贪婪指数 (CoinMarketCap)', undefined, [
+      'fear',
+      'greed',
+      '恐惧',
+      '贪婪',
+      '情绪',
+      '比特币',
+    ]),
+    weekends: true,
+  },
   weekendFlag: { ...daily('加密', '周末(周六 / 周日 = 1)'), weekends: true, hidden: true },
 
   // ── AI 链(Ornn GPU 租赁成交价,每天美东 0 点结算)
