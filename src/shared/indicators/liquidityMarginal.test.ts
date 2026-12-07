@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { isBondHoliday } from '../calc/bondHolidays';
 import {
   lastChange,
   type LiqRow,
@@ -149,6 +150,17 @@ describe.skipIf(!live)('IORB 前接 IOER、SRF 前回购不计(2026-12-04 用户
     expect(y.every((r) => r.g?.nUse === 0)).toBe(true);
     expect(all(y, 'g', 1)).toBe(true);
   });
+});
+
+test.skipIf(!live)('债市日历与 SOFR 缺值逐日一致(工作日里 SOFR 没值 ⇔ 休市日)', () => {
+  const sofr = regime!.series.sofr;
+  const have = new Set(sofr.map((p) => p.date));
+  const t0 = Date.parse(sofr[0].date);
+  const days = Array.from({ length: (Date.parse(sofr[sofr.length - 1].date) - t0) / 86_400_000 + 1 }, (_, k) =>
+    new Date(t0 + k * 86_400_000).toISOString().slice(0, 10),
+  ).filter((d) => new Date(d).getUTCDay() % 6 !== 0);
+
+  expect(days.filter((d) => !have.has(d) !== isBondHoliday(d))).toEqual([]);
 });
 
 test('特殊日按营业日推:当月未结束时月末取日历上的最后两个工作日', () => {

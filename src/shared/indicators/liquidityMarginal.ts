@@ -1,6 +1,7 @@
 // 流动性边际监控:Q 水量 / G 分布 / P 水温 三维各判 紧 / 平 / 松,按周(周三)输出。
 // 规格见 docs/liquidity-marginal-panel-handoff.md(§3 判定规则、§5 已知误判),原型 docs/research/liquidity_marginal_prototype.py。
 // 只判方向、不打总分,判据全部和自身历史比。上半是算法(流动性「边际」tab 的三维表也用它),下半是指标定义(三维各一格色带 + 双红背景)。
+import { isBondHoliday } from '../calc/bondHolidays';
 import { SIGNED_DOWN, SIGNED_UP } from '../colors';
 import type { CloseDef, LinePoint, PlotClass, PlotSpec } from './types';
 
@@ -79,15 +80,13 @@ function iso(d: Date) {
 
 /**
  * G 的特殊日:每月最后 2 个营业日、第 1 个营业日、15 号起的头 2 个营业日(覆盖节假日顺延;缴税日已含在内)。
- * 营业日 = 工作日去掉已过去日子里 SOFR 缺值的(节假日)。⚠️ 未结束的月份按工作日推月末,
+ * 营业日 = 工作日去掉债市休市日(独立日历 `shared/calc/bondHolidays`,不看 SOFR 有没有值:
+ * 2026-12-07 前用 SOFR 缺值反推,源头漏一天就会改写历史判定)。⚠️ 未结束的月份照样按日历推月末,
  * 不能拿「数据里该月最后两天」当月末 —— 那样当月数据每多一天,历史判定就会被改写。
- * ponytail: 未来节假日按工作日处理,月末恰逢节假日时偏一天;要精确就接联储假日表
  */
 export function specialDays(sofrDates: string[]): Set<string> {
   if (!sofrDates.length) return new Set();
-  const have = new Set(sofrDates);
-  const last = sofrDates[sofrDates.length - 1];
-  const [y0, y1] = [Number(sofrDates[0].slice(0, 4)), Number(last.slice(0, 4))];
+  const [y0, y1] = [Number(sofrDates[0].slice(0, 4)), Number(sofrDates[sofrDates.length - 1].slice(0, 4))];
   const months = Array.from({ length: (y1 - y0 + 1) * 12 }, (_, k) => [y0 + Math.floor(k / 12), k % 12] as const);
 
   return new Set(
@@ -99,7 +98,7 @@ export function specialDays(sofrDates: string[]): Set<string> {
       const bdays = days
         .filter((d) => d.getUTCDay() % 6 !== 0)
         .map(iso)
-        .filter((d) => have.has(d) || d > last);
+        .filter((d) => !isBondHoliday(d));
       return [...bdays.slice(-2), ...bdays.slice(0, 1), ...bdays.filter((d) => Number(d.slice(8)) >= 15).slice(0, 2)];
     }),
   );
@@ -215,8 +214,10 @@ export function weeksInState(rows: LiqRow[], dim: Dim): number {
 /**
  * 净分 = Q + P 的生效状态 + G 只计紧(三维等权,不拟合权重),−3 ~ +2。
  * G 只计紧(2026-12-07 用户定):准备金充裕时 SOFR 天然压在 IORB 下、回购用量为 0,G 判松不带信息
- * (2019-04 起 49% 的周判松,2021 年 QE 末期白加一分,+2 档 BTC 13 周后中位反而不如 +1)。改后各档单调,
- * 秩相关 0.19 → 0.24;G 由紧恢复照样 −1 → 0,只丢「平 → 松」那一步。G 色带与三维表照旧显示松。
+ * (2019-04 起 49% 的周判松)。改后各档 BTC 13 周后中位单调,秩相关(平均秩)0.21 → 0.27;G 由紧恢复照样 −1 → 0,
+ * 只丢「平 → 松」那一步。G 色带与三维表照旧显示松。
+ * ⚠️ 不是全面更好(Codex 复核):2019 ~ 2021 灌水期 G 松确实对应 BTC 上涨,旧口径更好;2022 起新口径更好。
+ *    取舍是押「缩表 / 钱不富余」的环境更有代表性
  * ⚠️ 不等于双红:Q、G 紧而 P 松(降息 + 缩表,2025-09-17 ~ 10-08)净分只有 −1,双红要另外看
  */
 export function netScore(r: LiqRow): number {
