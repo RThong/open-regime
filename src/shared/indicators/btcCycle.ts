@@ -28,6 +28,14 @@ export const CYCLE = {
   liqRed: -2,
   /** 清仓后这么多天内不再买(否则离场条件还亮着时次日又买回) */
   cooldown: 28,
+  /**
+   * 风险提示(只显示、不进仓位):估值高 = AVIV > riskAviv;在此之上再数动能回落(AVIV 低于 riskMomDays 天前)
+   * 和破位(连续 maDays 天收在 riskMa 日线下)。2026-12-08 研究脚本反推八个顶 + Codex 复核(未经回测引擎验证,bun run backtest 重算不出):亮着的那段之后 90 天收益明显变差,
+   * 但首次亮起时卖出没有优势、冲顶型牛市中段也会亮,所以不当卖点
+   */
+  riskAviv: 1.5,
+  riskMomDays: 28,
+  riskMa: 50,
 };
 /** 回测扫参数用(server/backtest/strategies/btcCycle);看板只用默认的 CYCLE */
 export type CycleParams = typeof CYCLE;
@@ -77,6 +85,8 @@ export type CycleRow = {
   kind?: Kind;
   /** 当天收盘成交的那一笔(没交易 = undefined) */
   trade?: Trade;
+  /** 风险提示档:0 = 估值不高;1 = 估值高;2 / 3 = 估值高之外又亮了动能回落、破位中的一个 / 两个 */
+  risk: 0 | 1 | 2 | 3;
 };
 
 const DAY = 86_400_000;
@@ -135,6 +145,7 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
   const closes = btc.map((p) => p.value);
   const ma100 = movingAvg(closes, cfg.maOut);
   const ma200 = movingAvg(closes, cfg.maIn);
+  const maRisk = movingAvg(closes, cfg.riskMa);
   // 周线 = 每周日(UTC)收盘那根;周日收盘即可用
   const weekBars = btc.filter((p) => new Date(p.date).getUTCDay() === 0).map((p) => ({ time: p.date, close: p.value }));
   const weeks = macd(weekBars).map((m) => ({ date: m.time, dif: m.dif, dea: m.dea }));
@@ -146,6 +157,7 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
   const at = {
     week: asOfIdx(weeks),
     aviv: asOfIdx(aviv, 1),
+    avivBack: asOfIdx(aviv, 1 + cfg.riskMomDays),
     density: asOfIdx(density, 1),
     liq: asOfIdx(liqPts),
   };
@@ -159,6 +171,7 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
     cheap: 0,
     above: 0,
     below: 0,
+    belowRisk: 0,
     zoneUntil: -1,
     lastExit: Number.NEGATIVE_INFINITY,
   };
@@ -180,6 +193,7 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
 
     s.above = m100 !== undefined && m200 !== undefined && p.value > m200 && p.value > m100 ? s.above + 1 : 0;
     s.below = m100 !== undefined && p.value < m100 ? s.below + 1 : 0;
+    s.belowRisk = maRisk[k] !== undefined && p.value < maRisk[k]! ? s.belowRisk + 1 : 0;
     s.cheap = av !== undefined && av < cfg.aviv ? s.cheap + 1 : 0;
     if (s.cheap) s.zoneUntil = k + cfg.zoneTail;
 
@@ -225,9 +239,16 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
       }
     }
 
+    const avBack = aviv[at.avivBack(p.date)]?.value;
+    const rich = av !== undefined && av > cfg.riskAviv;
+    const fading = avBack !== undefined && av !== undefined && av < avBack;
+    const broken = s.belowRisk >= cfg.maDays;
+    const risk = (rich ? 1 + Number(fading) + Number(broken) : 0) as CycleRow['risk'];
+
     return {
       date: p.date,
       close: p.value,
+      risk,
       ma100: m100,
       ma200: m200,
       week,
@@ -267,11 +288,20 @@ function dated(p: LinePoint[] = []): Point[] {
   return p.map((x) => ({ date: x.time, value: x.value }));
 }
 
+// 各档色相拉开、都避开 K 线的涨绿跌红;淡到不压 K 线。空仓不染色
 const POS_CLASSES: PlotClass[] = [
-  { title: '空仓', color: '#737373', opacity: 0.06 },
-  { title: '1/3', color: '#22c55e', opacity: 0.08 },
-  { title: '2/3', color: '#22c55e', opacity: 0.16 },
-  { title: '满仓', color: '#22c55e', opacity: 0.26 },
+  { title: '空仓', color: '#737373', opacity: 0 },
+  { title: '1/3', color: '#f59e0b', opacity: 0.1 },
+  { title: '2/3', color: '#0ea5e9', opacity: 0.14 },
+  { title: '满仓', color: '#a78bfa', opacity: 0.16 },
+];
+// 风险提示画在底部细带:同一色相、越深亮的越多
+const RISK = '#f43f5e';
+const RISK_CLASSES: PlotClass[] = [
+  { title: '估值不高', color: RISK, opacity: 0 },
+  { title: '估值高', color: RISK, opacity: 0.3 },
+  { title: '估值高 + 1 项转弱', color: RISK, opacity: 0.6 },
+  { title: '估值高 + 动能回落 + 破位', color: RISK, opacity: 0.9 },
 ];
 
 export const BTC_CYCLE: CloseDef = {
@@ -281,7 +311,11 @@ export const BTC_CYCLE: CloseDef = {
   timeframe: 'D',
   legsOffAxis: true,
   inputs: SERIES_INPUTS,
-  plots: () => [{ key: 'pos', title: '仓位(研究候选)', color: '#22c55e', kind: 'background', classes: POS_CLASSES }],
+  // 同一格里排前面的画在上层:细带压在仓位底色上,玫红不被染色
+  plots: () => [
+    { key: 'risk', title: '风险提示', color: RISK, kind: 'background', strip: true, classes: RISK_CLASSES },
+    { key: 'pos', title: '仓位(研究候选)', color: '#a78bfa', kind: 'background', classes: POS_CLASSES },
+  ],
   compute: (pts, _i, { series: s }) => {
     const rows = btcCycle({
       btc: closedOnly(dated(pts)),
@@ -297,6 +331,6 @@ export const BTC_CYCLE: CloseDef = {
       }),
     });
 
-    return [rows.map((r) => ({ time: r.date, value: r.tranche }))];
+    return [rows.map((r) => ({ time: r.date, value: r.risk })), rows.map((r) => ({ time: r.date, value: r.tranche }))];
   },
 };

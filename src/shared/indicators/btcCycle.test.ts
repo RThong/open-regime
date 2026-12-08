@@ -86,6 +86,13 @@ describe.skipIf(!live)('验收点(实盘数据)', () => {
     expect(rows.filter((r) => r.date >= '2026-01-01' && r.trade?.to === 1)).toEqual([]);
   });
 
+  test('风险提示:2021-04-20 / 2021-11-20 / 2024-04-15 三项全亮(顶后破位确认);2025-10 顶只亮估值高;2026-12-07 不亮', () => {
+    const risk = (d: string) => rows.find((x) => x.date === d)?.risk;
+    expect([risk('2021-04-20'), risk('2021-11-20'), risk('2024-04-15')]).toEqual([3, 3, 3]);
+    expect(risk('2025-10-06')).toBe(1);
+    expect(risk('2026-12-07')).toBe(0);
+  });
+
   test('2018 起连续运行截取净值 ≈ 19.17(固定币数、单边 0.1%)', () => {
     const before = equity(rows.filter((r) => r.date <= '2018-01-01')).eq;
     const all = equity(rows.filter((r) => r.date <= '2026-12-06')).eq;

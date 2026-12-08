@@ -25,7 +25,10 @@ export const BTC_CYCLE_DOC: ChartDoc = {
         { id: 'ly', series: BTC, scale: 'right', color: '#737373', title: 'BTC 周期', indicator: { id: 'btcCycle' } },
       ],
       desc: [
-        '背景 = 仓位(研究候选):灰 = 空仓,绿色越深仓位越重(1/3 → 2/3 → 满仓)。底色只在日线画。',
+        '背景 = 仓位(研究候选):无底色 = 空仓,黄 = 1/3,蓝 = 2/3,紫 = 满仓。底色只在日线画。',
+        `底部细带 = 风险提示(只看、不进仓位):浅 = 估值高(AVIV > ${CYCLE.riskAviv});中 / 深 = 估值高之外,` +
+          `「动能回落(AVIV 低于 ${CYCLE.riskMomDays} 天前)」「破位(连续 ${CYCLE.maDays} 天收在 ${CYCLE.riskMa} 日线下)」亮了一个 / 两个。` +
+          '研究脚本统计(未经回测引擎验证):亮着的那段之后 90 天收益明显变差,但首次亮起时卖出没有优势,2013、2017 主升浪中途也亮过,别当卖点。',
         '',
         `抄底:① AVIV 连续 ${CYCLE.avivDays} 天 < ${CYCLE.aviv} → 1/3;② 已有 ①、在便宜区(AVIV 最后一次 < ${CYCLE.aviv} 后 ${CYCLE.zoneTail} 天内)、` +
           `供应密度 ≥ ${CYCLE.density}% 且流动性净分比 ${CYCLE.turnWeeks} 周前高 → 2/3;` +
@@ -77,9 +80,9 @@ function useCycleRows(): CycleRow[] {
 
 const POS_LABEL: Record<Tranche, { text: string; cls: string }> = {
   0: { text: '空仓', cls: 'bg-neutral-500/20 text-neutral-300' },
-  1: { text: '1/3', cls: 'bg-green-500/15 text-green-400' },
-  2: { text: '2/3', cls: 'bg-green-500/25 text-green-400' },
-  3: { text: '满仓', cls: 'bg-green-500/35 text-green-300' },
+  1: { text: '1/3', cls: 'bg-amber-500/20 text-amber-300' },
+  2: { text: '2/3', cls: 'bg-sky-400/20 text-sky-300' },
+  3: { text: '满仓', cls: 'bg-violet-400/25 text-violet-300' },
 };
 
 function Pill({ cls, children }: { cls: string; children: React.ReactNode }) {
