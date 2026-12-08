@@ -118,10 +118,11 @@ describe.skipIf(!live)('验收点(实盘数据)', () => {
     expect(rows.filter((r) => r.date >= '2026-01-01' && r.trade?.to === 1)).toEqual([]);
   });
 
-  test('风险提示(SOPR 门槛):2021 两个顶后三项全亮;2025-10 顶亮一档;2024-03 / 04 没有背离不亮;2026-12-07 不亮', () => {
+  test('风险提示(SOPR 门槛):2021 两个顶后档位 3;2025-10 顶档位 1(细带不亮);2024-03 / 04 没有背离为 0;2026-12-07 为 0', () => {
     const risk = (d: string) => rows.find((x) => x.date === d)?.risk;
     expect([risk('2021-04-20'), risk('2021-11-20')]).toEqual([3, 3]);
     expect(risk('2025-10-06')).toBe(1);
+    expect(1).toBeLessThan(CYCLE.riskShow);
     expect([risk('2024-03-13'), risk('2024-04-15')]).toEqual([0, 0]);
     expect(risk('2026-12-07')).toBe(0);
   });

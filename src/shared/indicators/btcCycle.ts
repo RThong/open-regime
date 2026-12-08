@@ -29,8 +29,8 @@ export const CYCLE = {
   /** 清仓后这么多天内不再买(否则离场条件还亮着时次日又买回) */
   cooldown: 28,
   /**
-   * 风险提示(只显示、不进仓位):亮 = 估值高(AVIV > riskAviv)且过了门槛(见 riskGate);在此之上再数动能回落(AVIV 低于 riskMomDays 天前)
-   * 和破位(连续 maDays 天收在 riskMa 日线下)定档位;细带只分亮 / 不亮,档位给回测 riskSell 用
+   * 风险提示(只显示、不进仓位)的档位:1 = 估值高(AVIV > riskAviv)且过了门槛(见 riskGate);在此之上每多一项动能回落(AVIV 低于 riskMomDays 天前)
+   * 或破位(连续 maDays 天收在 riskMa 日线下)加一档。细带只在档位 ≥ riskShow 时亮、只分亮 / 不亮;档位另给回测 riskSell 用
    */
   riskAviv: 1.5,
   riskMomDays: 28,
@@ -49,6 +49,12 @@ export const CYCLE = {
   riskSoprHold: 90,
   /** 风险提示进不进仓位:0 = 只显示;N = 风险档 ≥ N 的日子清仓且不买(降回 N 档以下即恢复正常规则;回测对照用) */
   riskSell: 0,
+  /**
+   * 细带亮的档位:2 = 估值高 + SOPR 背离之外,还要动能回落(AVIV 低于 riskMomDays 天前)或破位(2026-12-09 用户定)。
+   * 2013 起亮 541 → 196 天、段 9 → 12;亮着的日子落在顶部区 39% → 53%;2013-01 / 2024-05 两段误报各剩 1 ~ 2 天。
+   * 多数顶在过顶前后一周内亮;代价:2025-10 冲顶时 AVIV 还在涨,顶当天不亮(之前 06、08 月各亮过一段)
+   */
+  riskShow: 2,
 };
 /** 回测扫参数用(server/backtest/strategies/btcCycle);看板只用默认的 CYCLE */
 export type CycleParams = typeof CYCLE;
@@ -100,7 +106,7 @@ export type CycleRow = {
   kind?: Kind;
   /** 当天收盘成交的那一笔(没交易 = undefined) */
   trade?: Trade;
-  /** 风险提示档:0 = 不亮;1 = 估值高且过了门槛(riskGate);2 / 3 = 之外又亮了动能回落、破位中的一个 / 两个 */
+  /** 风险提示档:0 = 无;1 = 估值高且过了门槛(riskGate);2 / 3 = 之外又亮了动能回落、破位中的一个 / 两个。细带亮不亮看 riskShow */
   risk: 0 | 1 | 2 | 3;
 };
 
@@ -341,11 +347,11 @@ const POS_CLASSES: PlotClass[] = [
   { title: '2/3', color: '#0ea5e9', opacity: 0.14 },
   { title: '满仓', color: '#a78bfa', opacity: 0.16 },
 ];
-// 风险提示画在底部细带:只分亮 / 不亮。门槛收窄后亮的段本来就少,再分深浅没增量(2026-12-08 用户定);档位只给回测 riskSell 用
+// 风险提示画在底部细带:档位 ≥ riskShow 就亮,只分亮 / 不亮(再分深浅没增量,2026-12-08 用户定)
 const RISK = '#f43f5e';
 const RISK_CLASSES: PlotClass[] = [
   { title: '不亮', color: RISK, opacity: 0 },
-  { title: '估值高 + SOPR 背离', color: RISK, opacity: 0.7 },
+  { title: '估值高 + SOPR 背离 + 转弱', color: RISK, opacity: 0.7 },
 ];
 
 export const BTC_CYCLE: CloseDef = {
@@ -377,7 +383,7 @@ export const BTC_CYCLE: CloseDef = {
     });
 
     return [
-      rows.map((r) => ({ time: r.date, value: r.risk ? 1 : 0 })),
+      rows.map((r) => ({ time: r.date, value: r.risk >= CYCLE.riskShow ? 1 : 0 })),
       rows.map((r) => ({ time: r.date, value: r.tranche })),
     ];
   },
