@@ -9,6 +9,7 @@
     "dev:web": "vite",
     "build:web": "vite build",
     "render-chart": "bun scripts/render-chart.ts",
+    "backtest": "bun scripts/backtest.ts",
     "job:daily": "bun run src/server/jobs/daily.ts",
     "job:crypto": "bun run src/server/jobs/cryptoDaily.ts",
     "job:sec": "bun run src/server/jobs/aiChainFundamentals.ts",
