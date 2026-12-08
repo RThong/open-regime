@@ -50,3 +50,12 @@ test('期末那天的新指令在 nextClose 下没机会成交,不计', () => {
 test('缺价格直接报错,不静默跳过', () => {
   expect(() => priceTable({ A: [{ date: 'd0', value: 1 }] }, ['A'], ['d0', 'd1'])).toThrow('A 缺 d1');
 });
+
+test('cashRate:现金按前一天利率 ACT/360 计息,隔周末按 3 天', () => {
+  const ds = ['2020-01-03', '2020-01-06', '2020-01-07'];
+  const d: Decision[] = ds.map((date) => ({ date, w: {} }));
+  const r = runPortfolio(d, {}, { exec: 'close', ...free, cashRate: [3.6, 7.2, 0] });
+
+  expect(r.equity[1].value).toBeCloseTo(1 + 0.036 * (3 / 360));
+  expect(r.equity[2].value).toBeCloseTo((1 + 0.036 * (3 / 360)) * (1 + 0.072 / 360));
+});

@@ -43,10 +43,10 @@ export function metrics(equity: EquityPoint[], perYear = periodsPerYear(equity))
  * 分段:从**同一次连续运行**的净值里截(状态、持仓都是接着跑过来的),不重新起跑。
  * 起点 = from 之前最后一个点(段内收益从它算起);段内回撤按段内峰值。不够两个点 = undefined
  */
-export function segment(equity: EquityPoint[], from: string): EquityPoint[] | undefined {
+export function segment(equity: EquityPoint[], from: string, to = '9999-12-31'): EquityPoint[] | undefined {
   const i = equity.findIndex((e) => e.date >= from);
   if (i < 0) return undefined;
-  const seg = equity.slice(Math.max(0, i - 1));
+  const seg = equity.slice(Math.max(0, i - 1), equity.findLastIndex((e) => e.date <= to) + 1);
 
   return seg.length >= 2 ? seg : undefined;
 }

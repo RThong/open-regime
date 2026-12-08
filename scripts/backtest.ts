@@ -1,7 +1,8 @@
 // 命令行回测:取数 → src/server/backtest 跑全部变体 × 两档成交 + 时点校验 → 打印固定格式报告。
-//   bun run backtest <策略 id> [--grid] [--strict]
+//   bun run backtest <策略 id> [--grid] [--strict] [--cash-yield]
 //   --grid   加跑参数敏感性网格
 //   --strict 时点校验逐日查(默认抽查换仓日前后 + 等距,逐日很慢)
+//   --cash-yield 现金按 SOFR 计息(读 /api/regime,要先 bun run dev;默认按 0)
 // 回测一律走这里(AGENTS.md「约定」),别另写临时脚本:口径(成交时点 / 成本 / 记账 / 时点校验)锁在引擎里。
 // 取数:vixTerm 读本机库 + 现拉 Yahoo / CBOE;btcCycle 读本机 dev server 的 /api/regime(和看板同一份序列,要先 bun run dev)
 import { parseArgs } from 'node:util';
@@ -23,13 +24,21 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-async function getJson<T>(path: string): Promise<T> {
+// btcCycle 与 --cash-yield 都读 /api/regime,同一次运行只拉一遍
+const fetched = new Map<string, Promise<unknown>>();
+function getJson<T>(path: string): Promise<T> {
+  const hit = fetched.get(path) ?? fetchJson(path);
+  fetched.set(path, hit);
+  return hit as Promise<T>;
+}
+
+async function fetchJson(path: string): Promise<unknown> {
   const api = `http://localhost:${process.env.API_PORT ?? 3000}`;
   const res = await fetch(`${api}${path}`, { signal: AbortSignal.timeout(180_000) }).catch((e) =>
-    fail(`连不上 ${api}${path}(${e}):btcCycle 读本机看板的数据,先 bun run dev`),
+    fail(`连不上 ${api}${path}(${e}):btcCycle / --cash-yield 读本机看板的数据,先 bun run dev`),
   );
   if (!res.ok) fail(`${path} 返回 ${res.status}`);
-  return (await res.json()) as T;
+  return await res.json();
 }
 
 function need(name: string, pts: Pt[] | undefined): Pt[] {
@@ -65,12 +74,29 @@ async function loadVixTerm(): Promise<Raw> {
   };
 }
 
-async function loadBtcCycle(): Promise<Raw> {
-  type Regime = {
-    series: Record<string, Pt[]>;
-    ohlc: Record<string, { time: string; close: number }[]>;
-    partial?: boolean;
+type Regime = {
+  series: Record<string, Pt[]>;
+  ohlc: Record<string, { time: string; close: number }[]>;
+  partial?: boolean;
+};
+
+/** SOFR(2018-04 起);更早接联储目标区间中值(2008-12 起) */
+async function loadCashRate(): Promise<{ rate: Pt[]; desc: string }> {
+  const s = (await getJson<Regime>('/api/regime')).series;
+  const sofr = need('sofr', s.sofr);
+  const lower = new Map(need('fedTargetLower', s.fedTargetLower).map((p) => [p.date, p.value]));
+  const mid = need('fedTargetUpper', s.fedTargetUpper).flatMap((p) => {
+    const lo = lower.get(p.date);
+    return p.date < sofr[0].date && lo !== undefined ? [{ date: p.date, value: (p.value + lo) / 2 }] : [];
+  });
+
+  return {
+    rate: [...mid, ...sofr],
+    desc: `SOFR(${sofr[0].date} 前接联储目标区间中值),前一天利率 ACT/360 计息`,
   };
+}
+
+async function loadBtcCycle(): Promise<Raw> {
   const [regime, ust] = await Promise.all([
     getJson<Regime>('/api/regime'),
     getJson<{ series: Record<string, Pt[]> }>('/api/yield-curve?source=treasury&history=full'),
@@ -105,15 +131,20 @@ function codeVersion(): string {
 const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),
   allowPositionals: true,
-  options: { grid: { type: 'boolean', default: false }, strict: { type: 'boolean', default: false } },
+  options: {
+    grid: { type: 'boolean', default: false },
+    strict: { type: 'boolean', default: false },
+    'cash-yield': { type: 'boolean', default: false },
+  },
 });
 const id = positionals[0];
 const strategy = id ? STRATEGIES[id] : undefined;
 const load = id ? LOADERS[id] : undefined;
-if (!strategy || !load) fail(`用法:bun run backtest <${Object.keys(STRATEGIES).join(' | ')}> [--grid] [--strict]`);
+if (!strategy || !load)
+  fail(`用法:bun run backtest <${Object.keys(STRATEGIES).join(' | ')}> [--grid] [--strict] [--cash-yield]`);
 
 const fetchedAt = new Date().toISOString();
-const raw = await load();
-const result = runBacktest(strategy, raw, { grid: values.grid, strict: values.strict });
-console.log(formatReport(strategy, result, { code: codeVersion(), fetchedAt }));
+const [raw, cash] = await Promise.all([load(), values['cash-yield'] ? loadCashRate() : undefined]);
+const result = runBacktest(strategy, raw, { grid: values.grid, strict: values.strict, cashRate: cash?.rate });
+console.log(formatReport(strategy, result, { code: codeVersion(), fetchedAt, cash: cash?.desc }));
 if (result.pit.some((p) => p.mismatches.length)) process.exit(1);

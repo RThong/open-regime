@@ -27,6 +27,8 @@ export type Strategy<P> = {
   variants: { name: string; params: P }[];
   /** 参数敏感性:在 base 变体上扫一个参数 */
   grid?: { base: string; label: string; values: number[]; apply: (p: P, v: number) => P };
+  /** 事件窗 / 周期段(含首尾日),报告另出一张表看各变体在段内的收益和回撤 */
+  segments?: { name: string; from: string; to: string }[];
   /** 报告头附加说明(已知简化 / 未计成本的部分) */
   notes?: string[];
 };

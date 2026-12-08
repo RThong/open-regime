@@ -1,5 +1,6 @@
 // 通用日线回测撮合。纯函数。
-// 输入:策略每天给的目标权重(资产 → 占净值比例,剩下的是现金,收益按 0)+ 各资产复权收盘价。
+// 输入:策略每天给的目标权重(资产 → 占净值比例,剩下的是现金)+ 各资产复权收盘价。
+// 现金收益默认按 0;传 cashRate(年化 %,与 decisions 同下标)则按前一天的利率 ACT/360 计息,负现金(加杠杆)同样付息。
 // 记账按持仓份数:只在目标权重**变化**的那天调仓,之间持仓随价格漂移 —— 不是每天再平衡
 // (半仓 BTC、价格 100 → 200 → 100:持币不动净值回到 1,每天再平衡是 1.125,是另一个策略)。
 // 成交时点不由策略定,只由 exec 定,两档总是并排出(见 EXEC):
@@ -46,7 +47,7 @@ export function priceTable(
 export function runPortfolio(
   decisions: Decision[],
   prices: PriceTable,
-  { exec, costBps }: { exec: Exec; costBps: number },
+  { exec, costBps, cashRate }: { exec: Exec; costBps: number; cashRate?: number[] },
 ): RunResult {
   const lag = EXEC_LAG[exec];
   const cost = costBps / 1e4;
@@ -70,6 +71,10 @@ export function runPortfolio(
   const valueAt = (i: number) => Object.entries(shares).reduce((s, [a, q]) => s + q * prices[a][i], cash);
 
   decisions.forEach((d, i) => {
+    if (cashRate && i > 0) {
+      const days = (Date.parse(d.date) - Date.parse(decisions[i - 1].date)) / 86_400_000;
+      cash *= 1 + (cashRate[i - 1] / 100) * (days / 360);
+    }
     const order = orderAt(i);
     if (order) {
       const eq = valueAt(i);

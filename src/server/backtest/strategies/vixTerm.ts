@@ -103,6 +103,13 @@ export const VIX_TERM = defineStrategy<Params>({
     values: [80, 82, 84, 85, 86, 88, 90],
     apply: (p, v) => ({ ...p, panicEnterRank: v }),
   },
+  // 美股急跌 / 熊市:从 QQQ 前高起,到低点或其后反弹初段(段内收益不是峰谷跌幅,看段内最大回撤)。2018 年的(2 月 Volmageddon、Q4)落在信号预热期(warmup 252 根),各变体都是满仓 QQQ,不列
+  segments: [
+    { name: '新冠', from: '2020-02-19', to: '2020-04-30' },
+    { name: '2022 熊市', from: '2021-11-19', to: '2022-12-28' },
+    { name: '2024-08 套息平仓', from: '2024-07-10', to: '2024-08-15' },
+    { name: '2025 关税', from: '2025-02-19', to: '2025-04-30' },
+  ],
   notes: [
     'A = 恐慌只认倒挂(VX1 > VX3);B = 只认价差分位 ≥ panicEnterRank;C = A 或 B',
     'put 腿:权利金按 VXN × 1.1 用 Black-Scholes 估,买卖 put 不计成本',

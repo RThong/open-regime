@@ -26,4 +26,5 @@ test('分段从 from 之前最后一个点起算;from 在全部数据之后 = �
   expect(segment(eq, '2018-01-01')?.map((e) => e.date)).toEqual(['2017-12-29', '2018-01-02', '2018-01-03']);
   expect(segment(eq, '2018-01-03')?.map((e) => e.date)).toEqual(['2018-01-02', '2018-01-03']);
   expect(segment(eq, '2019-01-01')).toBeUndefined();
+  expect(segment(eq, '2018-01-01', '2018-01-02')?.map((e) => e.date)).toEqual(['2017-12-29', '2018-01-02']);
 });
