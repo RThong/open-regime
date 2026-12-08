@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { btcCycle, closedOnly, type CycleRow, liqAvailable } from './btcCycle';
+import { btcCycle, CYCLE, closedOnly, type CycleRow, liqAvailable } from './btcCycle';
 import { liquidityMarginal } from './liquidityMarginal';
 
 test('流动性可用日:周四发布当天可用;周四休市推到周五;联邦临时关门的周按登记', () => {
@@ -13,6 +13,37 @@ test('流动性可用日:周四发布当天可用;周四休市推到周五;联�
 test('只用已收盘日线:当天 UTC 那根丢掉', () => {
   const pts = ['2026-12-06', '2026-12-07', '2026-12-08'].map((date) => ({ date }));
   expect(closedOnly(pts, '2026-12-08').map((p) => p.date)).toEqual(['2026-12-06', '2026-12-07']);
+});
+
+describe('风险提示的 SOPR 门槛(合成数据)', () => {
+  // 500 天价格一路新高、AVIV 恒为 2(估值高);SOPR 平时 1.01,第 200 天一根尖峰
+  const day = (k: number) => new Date(Date.UTC(2020, 0, 1) + k * 86_400_000).toISOString().slice(0, 10);
+  const btc = Array.from({ length: 500 }, (_, k) => ({ date: day(k), value: 100 + k }));
+  const aviv = btc.map((p) => ({ date: p.date, value: 2 }));
+  const sopr = (peak: number, at = 200) => btc.map((p, k) => ({ date: p.date, value: k === at ? peak : 1.01 }));
+  const risk = (peak: number, k: number, at = 200) =>
+    btcCycle({ btc, aviv, density: [], liq: [], sopr: sopr(peak, at) })[k].risk;
+
+  test('前峰 1.06、近 30 天只到 1.01 → 背离亮;前峰 1.03 不够高 → 不亮', () => {
+    expect(risk(1.06, 450)).toBe(1);
+    expect(risk(1.03, 450)).toBe(0);
+  });
+
+  test('尖峰还在近 30 天里不算背离', () => {
+    expect(risk(1.06, 450, 430)).toBe(0);
+  });
+
+  test('SOPR 停更(近 30 天缺点)不判背离', () => {
+    // 平时 1.05、前峰 1.06:有数据时近期峰不够矮、不背离;第 410 天起断供,旧实现会把缺的天当「近期峰很矮」判成背离
+    const hot = btc.map((p, k) => ({ date: p.date, value: k === 200 ? 1.06 : 1.05 }));
+    const run = (pts: typeof hot) => btcCycle({ btc, aviv, density: [], liq: [], sopr: pts })[450].risk;
+    expect(run(hot)).toBe(0);
+    expect(run(hot.filter((p) => p.date < day(410)))).toBe(0);
+  });
+
+  test('旧门槛只看估值高:没有 SOPR 也亮', () => {
+    expect(btcCycle({ btc, aviv, density: [], liq: [] }, { ...CYCLE, riskGate: 'aviv' })[100].risk).toBe(1);
+  });
 });
 
 // 验收点(研究脚本 final2.ts 的输出)用本机 dev server 实盘数据验;没开就跳过
@@ -36,6 +67,7 @@ const rows = live
       btc: closedOnly(regime.ohlc.btc.map((b) => ({ date: b.time, value: b.close }))),
       aviv: regime.series.btcAviv,
       density: regime.series.btcSupplyDensity,
+      sopr: regime.series.btcSthSopr,
       liq: liquidityMarginal({
         reserves: regime.series.reserves,
         repo: regime.series.repoUsage ?? [],
@@ -86,10 +118,11 @@ describe.skipIf(!live)('验收点(实盘数据)', () => {
     expect(rows.filter((r) => r.date >= '2026-01-01' && r.trade?.to === 1)).toEqual([]);
   });
 
-  test('风险提示:2021-04-20 / 2021-11-20 / 2024-04-15 三项全亮(顶后破位确认);2025-10 顶只亮估值高;2026-12-07 不亮', () => {
+  test('风险提示(SOPR 门槛):2021 两个顶后三项全亮;2025-10 顶亮一档;2024-03 / 04 没有背离不亮;2026-12-07 不亮', () => {
     const risk = (d: string) => rows.find((x) => x.date === d)?.risk;
-    expect([risk('2021-04-20'), risk('2021-11-20'), risk('2024-04-15')]).toEqual([3, 3, 3]);
+    expect([risk('2021-04-20'), risk('2021-11-20')]).toEqual([3, 3]);
     expect(risk('2025-10-06')).toBe(1);
+    expect([risk('2024-03-13'), risk('2024-04-15')]).toEqual([0, 0]);
     expect(risk('2026-12-07')).toBe(0);
   });
 

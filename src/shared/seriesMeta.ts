@@ -627,6 +627,17 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     ...daily('加密', 'BTC MVRV (现价 ÷ 全市场持仓成本)', '倍', ['比特币', 'bitcoin', 'mvrv', '链上', '估值']),
     weekends: true,
   },
+  btcSthSopr: {
+    ...daily('加密', 'BTC 短期持有者 SOPR (卖价 ÷ 买价)', '倍', [
+      '比特币',
+      'bitcoin',
+      'sopr',
+      'sth',
+      '短期持有者',
+      '链上',
+    ]),
+    weekends: true,
+  },
   btcRealizedLoss: {
     ...daily('加密', 'BTC 已实现亏损 (7 日合计 ÷ 持仓成本)', '%', [
       '比特币',

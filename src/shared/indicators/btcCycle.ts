@@ -29,13 +29,26 @@ export const CYCLE = {
   /** 清仓后这么多天内不再买(否则离场条件还亮着时次日又买回) */
   cooldown: 28,
   /**
-   * 风险提示(只显示、不进仓位):估值高 = AVIV > riskAviv;在此之上再数动能回落(AVIV 低于 riskMomDays 天前)
-   * 和破位(连续 maDays 天收在 riskMa 日线下)。2026-12-08 研究脚本反推八个顶 + Codex 复核(未经回测引擎验证,bun run backtest 重算不出):亮着的那段之后 90 天收益明显变差,
-   * 但首次亮起时卖出没有优势、冲顶型牛市中段也会亮,所以不当卖点
+   * 风险提示(只显示、不进仓位):亮 = 估值高(AVIV > riskAviv)且过了门槛(见 riskGate);在此之上再数动能回落(AVIV 低于 riskMomDays 天前)
+   * 和破位(连续 maDays 天收在 riskMa 日线下)定档位;细带只分亮 / 不亮,档位给回测 riskSell 用
    */
   riskAviv: 1.5,
   riskMomDays: 28,
   riskMa: 50,
+  /**
+   * 风险提示的门槛(2026-12-08 起 'sopr'):'sopr' = 估值高且 riskSoprHold 天内出现过短期持有者 SOPR 顶部背离;'aviv' = 估值高即亮(旧版,回测对照用)。
+   * 背离 = 收盘在 365 日最高的 riskSoprNear 以内,近 30 天 SOPR 峰涨幅 ≤ 前一年(扣掉近 30 天)峰涨幅 × riskSoprRatio,且前峰 ≥ riskSoprPeak。
+   * 旧版 2013 起亮 1108 天、亮着的日子只 26% 在顶部区(之后一年最多再涨 20% 且跌过 35%,任意一天是 20%);SOPR 门槛亮 541 天 / 9 段、39%(2013-01、2024-05 两段是误报)。
+   * bun run backtest btcCycle:拿它进仓位,旧版亮了清仓全样本 ×9000 → ×17;SOPR 门槛 ≥ 2 档清仓 2018 起 ×18.6 → ×33,但主要靠 2021 两次,
+   * 2022 起没提升,所以仍只显示。参数看着历史定的;前峰门槛最敏感(1.03 噪声多、≥ 1.05 丢 2017 / 2021)
+   */
+  riskGate: 'sopr' as 'aviv' | 'sopr',
+  riskSoprPeak: 1.04,
+  riskSoprRatio: 0.5,
+  riskSoprNear: 0.97,
+  riskSoprHold: 90,
+  /** 风险提示进不进仓位:0 = 只显示;N = 风险档 ≥ N 的日子清仓且不买(降回 N 档以下即恢复正常规则;回测对照用) */
+  riskSell: 0,
 };
 /** 回测扫参数用(server/backtest/strategies/btcCycle);看板只用默认的 CYCLE */
 export type CycleParams = typeof CYCLE;
@@ -55,6 +68,8 @@ export type CycleInputs = {
   /** 供应密度 7 日均线(%) */
   density: Point[];
   liq: LiqRow[];
+  /** 短期持有者 SOPR 日值(riskGate = 'sopr' 才用) */
+  sopr?: Point[];
 };
 
 export type CycleRow = {
@@ -85,7 +100,7 @@ export type CycleRow = {
   kind?: Kind;
   /** 当天收盘成交的那一笔(没交易 = undefined) */
   trade?: Trade;
-  /** 风险提示档:0 = 估值不高;1 = 估值高;2 / 3 = 估值高之外又亮了动能回落、破位中的一个 / 两个 */
+  /** 风险提示档:0 = 不亮;1 = 估值高且过了门槛(riskGate);2 / 3 = 之外又亮了动能回落、破位中的一个 / 两个 */
   risk: 0 | 1 | 2 | 3;
 };
 
@@ -141,7 +156,30 @@ function movingAvg(xs: number[], n: number): (number | undefined)[] {
   return xs.map((_, i) => (i + 1 >= n ? (prefix[i + 1] - prefix[i + 1 - n]) / n : undefined));
 }
 
-export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CycleParams = CYCLE): CycleRow[] {
+/** 每天:收盘在 365 日高点附近,且 SOPR 近 30 天的尖峰明显矮于前一年的尖峰(链上取前一天) */
+function soprDivergence(btc: Point[], sopr: Point[], cfg: CycleParams): boolean[] {
+  // 只认前一天那个点(当天 UTC 那点是盘中值);缺了当 NaN、不往后沿用旧值 —— 源停更时不该继续按旧尖峰判背离
+  const byDate = new Map(sopr.map((p) => [p.date, p.value]));
+  const s = btc.map((p) => byDate.get(addDays(p.date, -1)) ?? Number.NaN);
+  const closes = btc.map((p) => p.value);
+  const max = (xs: number[], from: number, to: number) =>
+    // SOPR 开始前是 NaN,跳过(Math.max 碰到 NaN 整体变 NaN);窗口全空 = −∞
+    Math.max(...xs.slice(Math.max(0, from), to).filter((x) => !Number.isNaN(x)));
+
+  // 窗口都含当天(与研究脚本同口径):365 日高点 = 第 k−365 ~ k 天,近 30 天 = k−30 ~ k,前一年 = k−365 ~ k−31
+  return btc.map((p, k) => {
+    if (k < 365 || p.value < cfg.riskSoprNear * max(closes, k - 365, k + 1)) return false;
+    // 近 30 天缺点(源停更 / 沿用旧缓存)= 不判:缺的天会把「近期尖峰」压低,反而判成背离
+    if (s.slice(k - 30, k + 1).some(Number.isNaN)) return false;
+    const recent = max(s, k - 30, k + 1) - 1;
+    const prior = max(s, k - 365, k - 30) - 1;
+    return prior >= cfg.riskSoprPeak - 1 && recent <= cfg.riskSoprRatio * prior;
+  });
+}
+
+export function btcCycle({ btc, aviv, density, liq, sopr }: CycleInputs, cfg: CycleParams = CYCLE): CycleRow[] {
+  // 没传 SOPR = 从不背离(回测时点校验会截到 SOPR 还没开始的早期)
+  const div = cfg.riskGate === 'sopr' ? soprDivergence(btc, sopr ?? [], cfg) : [];
   const closes = btc.map((p) => p.value);
   const ma100 = movingAvg(closes, cfg.maOut);
   const ma200 = movingAvg(closes, cfg.maIn);
@@ -197,6 +235,15 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
     s.cheap = av !== undefined && av < cfg.aviv ? s.cheap + 1 : 0;
     if (s.cheap) s.zoneUntil = k + cfg.zoneTail;
 
+    const avBack = aviv[at.avivBack(p.date)]?.value;
+    const rich = av !== undefined && av > cfg.riskAviv;
+    // 背离只在新高附近那几天成立,亮过之后保持 riskSoprHold 天
+    const gated = cfg.riskGate === 'aviv' || div.slice(Math.max(0, k - cfg.riskSoprHold), k + 1).some(Boolean);
+    const fading = avBack !== undefined && av !== undefined && av < avBack;
+    const broken = s.belowRisk >= cfg.maDays;
+    const risk = (rich && gated ? 1 + Number(fading) + Number(broken) : 0) as CycleRow['risk'];
+    const riskOut = cfg.riskSell > 0 && risk >= cfg.riskSell;
+
     const start = s.tranche;
     const trades: Trade[] = [];
     const set = (to: Tranche, why: string, kind?: Kind) => {
@@ -218,7 +265,11 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
         s.t1 = s.t2 = false;
         s.lastExit = k;
       } else {
-        const coolOk = k - s.lastExit >= cfg.cooldown;
+        if (riskOut && s.tranche > 0) {
+          set(0, `风险提示 ${risk} 档:清仓`);
+          s.t1 = s.t2 = false;
+        }
+        const coolOk = k - s.lastExit >= cfg.cooldown && !riskOut;
         const canBottom = !red && coolOk;
         if (canBottom && !s.t1 && s.tranche === 0 && s.cheap >= cfg.avivDays) {
           s.t1 = true;
@@ -238,12 +289,6 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
         }
       }
     }
-
-    const avBack = aviv[at.avivBack(p.date)]?.value;
-    const rich = av !== undefined && av > cfg.riskAviv;
-    const fading = avBack !== undefined && av !== undefined && av < avBack;
-    const broken = s.belowRisk >= cfg.maDays;
-    const risk = (rich ? 1 + Number(fading) + Number(broken) : 0) as CycleRow['risk'];
 
     return {
       date: p.date,
@@ -276,6 +321,7 @@ export function btcCycle({ btc, aviv, density, liq }: CycleInputs, cfg: CyclePar
 const SERIES_INPUTS = {
   aviv: { kind: 'series', title: 'AVIV', default: 'btcAviv' },
   density: { kind: 'series', title: '供应密度', default: 'btcSupplyDensity' },
+  sopr: { kind: 'series', title: '短期持有者 SOPR', default: 'btcSthSopr' },
   reserves: { kind: 'series', title: '准备金', default: 'reserves' },
   repo: { kind: 'series', title: '回购用量', default: 'repoUsage' },
   sofr: { kind: 'series', title: 'SOFR', default: 'sofr' },
@@ -295,13 +341,11 @@ const POS_CLASSES: PlotClass[] = [
   { title: '2/3', color: '#0ea5e9', opacity: 0.14 },
   { title: '满仓', color: '#a78bfa', opacity: 0.16 },
 ];
-// 风险提示画在底部细带:同一色相、越深亮的越多
+// 风险提示画在底部细带:只分亮 / 不亮。门槛收窄后亮的段本来就少,再分深浅没增量(2026-12-08 用户定);档位只给回测 riskSell 用
 const RISK = '#f43f5e';
 const RISK_CLASSES: PlotClass[] = [
-  { title: '估值不高', color: RISK, opacity: 0 },
-  { title: '估值高', color: RISK, opacity: 0.3 },
-  { title: '估值高 + 1 项转弱', color: RISK, opacity: 0.6 },
-  { title: '估值高 + 动能回落 + 破位', color: RISK, opacity: 0.9 },
+  { title: '不亮', color: RISK, opacity: 0 },
+  { title: '估值高 + SOPR 背离', color: RISK, opacity: 0.7 },
 ];
 
 export const BTC_CYCLE: CloseDef = {
@@ -321,6 +365,7 @@ export const BTC_CYCLE: CloseDef = {
       btc: closedOnly(dated(pts)),
       aviv: dated(s.aviv),
       density: dated(s.density),
+      sopr: dated(s.sopr),
       liq: liquidityMarginal({
         reserves: dated(s.reserves),
         repo: dated(s.repo),
@@ -331,6 +376,9 @@ export const BTC_CYCLE: CloseDef = {
       }),
     });
 
-    return [rows.map((r) => ({ time: r.date, value: r.risk })), rows.map((r) => ({ time: r.date, value: r.tranche }))];
+    return [
+      rows.map((r) => ({ time: r.date, value: r.risk ? 1 : 0 })),
+      rows.map((r) => ({ time: r.date, value: r.tranche })),
+    ];
   },
 };

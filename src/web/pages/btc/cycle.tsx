@@ -26,9 +26,11 @@ export const BTC_CYCLE_DOC: ChartDoc = {
       ],
       desc: [
         '背景 = 仓位(研究候选):无底色 = 空仓,黄 = 1/3,蓝 = 2/3,紫 = 满仓。底色只在日线画。',
-        `底部细带 = 风险提示(只看、不进仓位):浅 = 估值高(AVIV > ${CYCLE.riskAviv});中 / 深 = 估值高之外,` +
-          `「动能回落(AVIV 低于 ${CYCLE.riskMomDays} 天前)」「破位(连续 ${CYCLE.maDays} 天收在 ${CYCLE.riskMa} 日线下)」亮了一个 / 两个。` +
-          '研究脚本统计(未经回测引擎验证):亮着的那段之后 90 天收益明显变差,但首次亮起时卖出没有优势,2013、2017 主升浪中途也亮过,别当卖点。',
+        `底部细带 = 风险提示(只看、不进仓位):估值高(AVIV > ${CYCLE.riskAviv})且 ${CYCLE.riskSoprHold} 天内出现过短期持有者 SOPR 顶部背离才亮` +
+          `(价格在 365 日高点 ${Math.round((1 - CYCLE.riskSoprNear) * 100)}% 内,近 30 天 SOPR 尖峰高出 1 的部分 ≤ 前一年尖峰高出部分的一半,前峰 ≥ ${CYCLE.riskSoprPeak})。`,
+        '2013 起亮 541 天 / 9 段(只看估值高是 1108 天),亮着的日子 39% 之后一年最多再涨 20% 且跌过 35%(只看估值高 26%,任意一天 20%);' +
+          '漏 2019-06;2013-01、2017-10 比顶早两三个月就亮,2024-05 ~ 06 亮了之后又涨到 10 万以上。' +
+          '回测拿它离场:2018 起变好但主要靠 2021 两次、2022 起没提升,所以只看、不进仓位。',
         '',
         `抄底:① AVIV 连续 ${CYCLE.avivDays} 天 < ${CYCLE.aviv} → 1/3;② 已有 ①、在便宜区(AVIV 最后一次 < ${CYCLE.aviv} 后 ${CYCLE.zoneTail} 天内)、` +
           `供应密度 ≥ ${CYCLE.density}% 且流动性净分比 ${CYCLE.turnWeeks} 周前高 → 2/3;` +
@@ -48,6 +50,7 @@ export const BTC_CYCLE_DOC: ChartDoc = {
 const LEGS = {
   aviv: 'btcAviv',
   density: 'btcSupplyDensity',
+  sopr: 'btcSthSopr',
   reserves: 'reserves',
   repo: 'repoUsage',
   sofr: 'sofr',
@@ -74,7 +77,13 @@ function useCycleRows(): CycleRow[] {
       y10: leg(LEGS.y10),
     });
 
-    return btcCycle({ btc: closedOnly(leg(BTC)), aviv: leg(LEGS.aviv), density: leg(LEGS.density), liq });
+    return btcCycle({
+      btc: closedOnly(leg(BTC)),
+      aviv: leg(LEGS.aviv),
+      density: leg(LEGS.density),
+      sopr: leg(LEGS.sopr),
+      liq,
+    });
   }, [points]);
 }
 

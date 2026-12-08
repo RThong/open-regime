@@ -83,6 +83,7 @@ import {
 import { toOhlc, readDbBacked, readSecSeries } from './regimeDb';
 import {
   btcRealizedLoss,
+  btcSthSopr,
   btcSupplyDensity,
   btcValuation,
   cboeStart,
@@ -379,6 +380,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   );
   const valuationP = track(['btcMvrv', 'btcAviv'], btcValuation(FRESH)).catch(warnNull('BRK 链上估值'));
   const realizedLossP = track(['btcRealizedLoss'], btcRealizedLoss(FRESH)).catch(warnNull('BRK 已实现亏损'));
+  const sthSoprP = track(['btcSthSopr'], btcSthSopr(FRESH)).catch(warnNull('BRK 短期持有者 SOPR'));
   // VIX 期货持仓(TFF):波动率的 **positioning** 轴,和上面 VIX / 期限结构那组 **pricing** 轴互补。
   // 一次请求出两类(Asset Manager / Leveraged Money),别拆成两次。
   const vixCotP = fetchCftcVixNetOi(FROM_SOURCE).catch(() => null);
@@ -519,6 +521,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     density: densityP,
     valuation: valuationP,
     realizedLoss: realizedLossP,
+    sthSopr: sthSoprP,
     vixCot: vixCotP,
     bojGap: bojGapP,
     nakajima: nakajimaP,
@@ -580,6 +583,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const lmeCopper = await lmeCopperP;
   const btcVolume = await btcVolumeP;
   const realizedLoss = await realizedLossP;
+  const sthSopr = await sthSoprP;
   const [qqqBars, xlpBars, btcBars, btcClosed, densityRaw, valuation] = await Promise.all([
     qqqBarsP,
     xlpBarsP,
@@ -1009,6 +1013,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   put('btcMvrv', valuation?.mvrv);
   put('btcAviv', valuation?.aviv);
   put('btcRealizedLoss', realizedLoss ?? undefined);
+  put('btcSthSopr', sthSopr ?? undefined);
 
   // 派生:分量齐才算,缺则整条进 unavailable。净流动性只出周三点、RRP 单位换算,均见 netLiquidityWeekly。
   put(

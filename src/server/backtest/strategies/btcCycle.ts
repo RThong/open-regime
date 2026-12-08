@@ -20,7 +20,8 @@ function nextBizDay(d: string): string {
 export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
   id: 'btcCycle',
   name: 'BTC 周期分批抄底 / 离场',
-  version: 1,
+  // 2:加 SOPR 背离门槛与「风险提示进仓位」参数(默认仍只显示,交易不变)
+  version: 2,
   decidedAt: '2026-12-08',
   costBps: 10,
   assets: ['BTC'],
@@ -29,6 +30,7 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
     BTC: 'BTC 现货日收盘(Bitstamp,UTC 0 点切,只取已收盘)',
     AVIV: 'BRK AVIV',
     DENSITY: 'BRK 供应密度 7 日均线(%)',
+    SOPR: 'BRK 短期持有者 SOPR(sth_sopr_24h)',
     RESERVES: '准备金 WRBWFRBL(周三时点,十亿美元)',
     REPO: '隔夜正回购用量 RPONTTLD',
     SOFR: 'SOFR',
@@ -40,6 +42,7 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
     // 当天 UTC 那点是盘中值,次日才定
     AVIV: (d) => addDays(d, 1),
     DENSITY: (d) => addDays(d, 1),
+    SOPR: (d) => addDays(d, 1),
     RESERVES: liqAvailable,
     SOFR: nextBizDay,
   },
@@ -49,6 +52,7 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
         btc: raw.BTC,
         aviv: raw.AVIV,
         density: raw.DENSITY,
+        sopr: raw.SOPR,
         liq: liquidityMarginal({
           reserves: raw.RESERVES,
           repo: raw.REPO,
@@ -64,6 +68,12 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
     { name: '默认', params: CYCLE },
     // 定稿前比较过的离场线:200 日线离场平均晚 10~20 个点(btcCycle.ts 的 maOut 注释)
     { name: '离场用 200 日线', params: { ...CYCLE, maOut: 200 } },
+    // 风险提示进仓位的对照(2026-12-08,默认只显示):旧门槛(估值高即亮)vs SOPR 背离门槛,亮到 N 档就清仓。
+    // 旧门槛 ≥1 全样本 ×17、≥2 收盘 / 次日成交 ×3594 / ×9812 不稳;SOPR ≥2 2018 起 ×18.6 → ×33,主要靠 2021 两次、2022 起没提升
+    { name: '旧门槛 风险≥1 清仓', params: { ...CYCLE, riskGate: 'aviv', riskSell: 1 } },
+    { name: '旧门槛 风险≥2 清仓', params: { ...CYCLE, riskGate: 'aviv', riskSell: 2 } },
+    { name: 'SOPR门槛 风险≥1 清仓', params: { ...CYCLE, riskSell: 1 } },
+    { name: 'SOPR门槛 风险≥2 清仓', params: { ...CYCLE, riskSell: 2 } },
   ],
   grid: {
     base: '默认',

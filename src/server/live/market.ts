@@ -16,6 +16,7 @@ import {
   fetchBtcValuation,
   fetchSupplyDensitySeries,
   fetchBtcRealizedLoss,
+  fetchBtcSthSopr,
   type BtcValuation,
 } from '../fetchers/brkSupplyDensity';
 import { PRICE_HISTORY_START_DATE, PROJECT_ROOT } from '../config';
@@ -265,6 +266,12 @@ export async function btcSupplyDensity(opts?: LiveOpts): Promise<Live<Point[]>> 
 export async function btcRealizedLoss(opts?: LiveOpts): Promise<Live<Point[]>> {
   const load = async () => checkedDaily('BRK 已实现亏损', await fetchBtcRealizedLoss(), BTC_START);
   return live(await cached('brk-realized-loss', load, one<Point>, opts));
+}
+
+/** BTC 短期持有者 SOPR(倍,BRK,2012 起)。单独一份缓存,理由同上。 */
+export async function btcSthSopr(opts?: LiveOpts): Promise<Live<Point[]>> {
+  const load = async () => checkedDaily('BRK 短期持有者 SOPR', await fetchBtcSthSopr(), BTC_START);
+  return live(await cached('brk-sth-sopr', load, one<Point>, opts));
 }
 
 /** BTC 链上估值 MVRV / AVIV(BRK 现成比值,2012 起逐日连续)。 */

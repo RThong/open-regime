@@ -148,6 +148,16 @@ export async function fetchBtcRealizedLoss(): Promise<DensityPoint[]> {
   );
 }
 
+// 短期持有者(持币 < 155 天)当天卖出的币:卖价 ÷ 买价(按币值加权)。> 1 = 整体赚着卖,< 1 = 亏着卖;2012 起实测 0.81~1.10
+const STH_SOPR: Day1Spec = { id: 'sth_sopr_24h', type: 'Multiple', min: 0, max: 10 };
+
+/** 短期持有者 SOPR 全段日值(升序),一次两个请求。当天 UTC 那点只累计到抓取时刻。 */
+export async function fetchBtcSthSopr(): Promise<DensityPoint[]> {
+  const [sopr, dates] = await Promise.all([fetchDay1(STH_SOPR.id), fetchDay1('date')]);
+
+  return checkTail(zipDay1(sopr, dates, STH_SOPR), dates, STH_SOPR);
+}
+
 /** MVRV / AVIV 全段日值(升序),一次三个请求。 */
 export async function fetchBtcValuation(): Promise<BtcValuation> {
   const [mvrv, aviv, dates] = await Promise.all([fetchDay1(MVRV.id), fetchDay1(AVIV.id), fetchDay1('date')]);

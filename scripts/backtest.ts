@@ -108,6 +108,7 @@ async function loadBtcCycle(): Promise<Raw> {
     BTC: need('BTC', closedOnly((regime.ohlc.btc ?? []).map((b) => ({ date: b.time, value: b.close })))),
     AVIV: need('btcAviv', s.btcAviv),
     DENSITY: need('btcSupplyDensity', s.btcSupplyDensity),
+    SOPR: need('btcSthSopr', s.btcSthSopr),
     RESERVES: need('reserves', s.reserves),
     REPO: need('repoUsage', s.repoUsage),
     SOFR: need('sofr', s.sofr),
