@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { btcCycle, CYCLE, closedOnly, type CycleRow, liqAvailable } from './btcCycle';
+import { btcCycle, CYCLE, closedOnly, type CycleRow, holdOn, liqAvailable } from './btcCycle';
 import { liquidityMarginal } from './liquidityMarginal';
 
 test('流动性可用日:周四发布当天可用;周四休市推到周五;联邦临时关门的周按登记', () => {
@@ -13,6 +13,24 @@ test('流动性可用日:周四发布当天可用;周四休市推到周五;联�
 test('只用已收盘日线:当天 UTC 那根丢掉', () => {
   const pts = ['2026-12-06', '2026-12-07', '2026-12-08'].map((date) => ({ date }));
   expect(closedOnly(pts, '2026-12-08').map((p) => p.date)).toEqual(['2026-12-06', '2026-12-07']);
+});
+
+test('细带保持:亮过之后再撑 n − 1 天,不往前亮', () => {
+  const f = [false, true, false, false, false, true, false];
+  expect(holdOn(f, 3)).toEqual([false, true, true, true, false, true, true]);
+});
+
+test('链上停更:AVIV 断供超过 2 天后不再凭旧值累计便宜天数', () => {
+  const day = (k: number) => new Date(Date.UTC(2020, 0, 1) + k * 86_400_000).toISOString().slice(0, 10);
+  const btc = Array.from({ length: 120 }, (_, k) => ({ date: day(k), value: 100 }));
+  // AVIV 只到第 59 天,一直 0.5(便宜)
+  const aviv = btc.slice(0, 60).map((p) => ({ date: p.date, value: 0.5 }));
+  const rows = btcCycle({ btc, aviv, density: [], liq: [] });
+
+  // 第 k 天用 k − 1 的点;第 62 天用的点旧 2 天仍算,第 63 天起断
+  expect(rows[62].cheapDays).toBe(62);
+  expect(rows[63].cheapDays).toBe(0);
+  expect(rows[100].aviv).toBeUndefined();
 });
 
 describe('风险提示的 SOPR 门槛(合成数据)', () => {

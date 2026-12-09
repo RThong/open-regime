@@ -21,8 +21,9 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
   id: 'btcCycle',
   name: 'BTC 周期分批抄底 / 离场',
   // 2:加 SOPR 背离门槛与「风险提示进仓位」参数(默认仍只显示,交易不变)
-  version: 2,
-  decidedAt: '2026-12-08',
+  // 3:链上(AVIV / 供应密度)比该用的那天旧 2 天以上当缺数据,不再沿用旧值(2018 起历史结果不变)
+  version: 3,
+  decidedAt: '2026-12-09',
   costBps: 10,
   assets: ['BTC'],
   benchmark: 'BTC',
@@ -74,12 +75,19 @@ export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
     { name: '旧门槛 风险≥2 清仓', params: { ...CYCLE, riskGate: 'aviv', riskSell: 2 } },
     { name: 'SOPR门槛 风险≥1 清仓', params: { ...CYCLE, riskSell: 1 } },
     { name: 'SOPR门槛 风险≥2 清仓', params: { ...CYCLE, riskSell: 2 } },
+    // 均线确认天数(进场站上 / 离场跌破共用)的敏感性:2026-12-09 Codex 复核扫出 3 → 5 天收益近乎减半
+    { name: '均线确认 2 天', params: { ...CYCLE, maDays: 2 } },
+    { name: '均线确认 5 天', params: { ...CYCLE, maDays: 5 } },
+    // 离场均线差 5 天:网格只出全样本,这两个出 2018 起分段
+    { name: '离场用 90 日线', params: { ...CYCLE, maOut: 90 } },
+    { name: '离场用 95 日线', params: { ...CYCLE, maOut: 95 } },
   ],
+  // 离场均线最敏感(2026-12-09 Codex 复核):90 ~ 105 日之间结果跳动一倍以上,不是平滑高原 —— 别据此改用网格冠军
   grid: {
     base: '默认',
-    label: 'aviv',
-    values: [0.5, 0.55, 0.6, 0.65, 0.7, 0.8],
-    apply: (p, v) => ({ ...p, aviv: v }),
+    label: 'maOut',
+    values: [75, 90, 95, 100, 105, 110, 125, 150],
+    apply: (p, v) => ({ ...p, maOut: v }),
   },
   notes: [
     '参数是 2026-12-08 看着 2012 起的全部历史定的,定稿日之前都不算样本外',

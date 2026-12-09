@@ -6,7 +6,14 @@ import { cn } from '../../lib/utils';
 import type { ChartDoc } from '../../views/chartDoc/chartDoc';
 import { DocChart } from '../../views/chartDoc/DocChart';
 import { requestKey, type SeriesRequest, useSeriesData } from '../../views/chartDoc/useSeriesData';
-import { btcCycle, CYCLE, closedOnly, type CycleRow, type Tranche } from '../../../shared/indicators/btcCycle';
+import {
+  btcCycle,
+  CYCLE,
+  closedOnly,
+  type CycleRow,
+  STALE_DAYS,
+  type Tranche,
+} from '../../../shared/indicators/btcCycle';
 import { liquidityMarginal } from '../../../shared/indicators/liquidityMarginal';
 
 const BTC = 'btc';
@@ -28,8 +35,9 @@ export const BTC_CYCLE_DOC: ChartDoc = {
         '背景 = 仓位(研究候选):无底色 = 空仓,黄 = 1/3,蓝 = 2/3,紫 = 满仓。底色只在日线画。',
         `底部细带 = 风险提示(只看、不进仓位):估值高(AVIV > ${CYCLE.riskAviv})且 ${CYCLE.riskSoprHold} 天内出现过短期持有者 SOPR 顶部背离才亮` +
           `(价格在 365 日高点 ${Math.round((1 - CYCLE.riskSoprNear) * 100)}% 内,近 30 天 SOPR 尖峰高出 1 的部分 ≤ 前一年尖峰高出部分的一半,前峰 ≥ ${CYCLE.riskSoprPeak}),` +
-          `且已经转弱:动能回落(AVIV 低于 ${CYCLE.riskMomDays} 天前)或破位(连续 ${CYCLE.maDays} 天收在 ${CYCLE.riskMa} 日线下)。`,
-        '2013 起亮 196 天 / 12 段(不要求转弱 541 天 / 9 段,只看估值高 1108 天),亮着的日子 53% 之后一年最多再涨 20% 且跌过 35%(不要求转弱 39%,任意一天 20%);' +
+          `且已经转弱:动能回落(AVIV 低于 ${CYCLE.riskMomDays} 天前)或破位(连续 ${CYCLE.maDays} 天收在 ${CYCLE.riskMa} 日线下)。` +
+          `亮起后至少保持 ${CYCLE.riskShowHold} 天,横盘时不碎成一截一截。`,
+        '2013 起条件成立 196 天(图上连成 16 段;不要求转弱 541 天,只看估值高 1108 天),条件成立的日子 53% 之后一年最多再涨 20% 且跌过 35%(不要求转弱 39%,任意一天 20%);' +
           '多数顶在过顶前后一周内亮(2013-11 +7、2021-04 当天、2021-11 +5、2024-12 −7);漏 2019-06,2025-10 冲顶时 AVIV 还在涨、顶当天不亮(06、08 月先亮过),2017-11 比顶早 35 天亮。' +
           '回测拿它离场:2018 起变好但主要靠 2021 两次、2022 起没提升,所以只看、不进仓位。',
         '',
@@ -43,6 +51,12 @@ export const BTC_CYCLE_DOC: ChartDoc = {
         `⚠️ 抄底很少触发:AVIV < ${CYCLE.aviv} 只在 2015、2018-19、2022-23 三轮熊市最深处出现;2020-03 那种 V 型急跌抓不到,等 ③。② 历史上只走过两次。`,
         '⚠️ 卖得晚:2017 顶在 −57% 处才走(抛物线冲顶什么线都救不了),2021 两个顶在 −22% / −27%。',
         '⚠️ 全部参数(0.6、7 天、100 日线、−2、28 天)是看着这段历史定的,不算样本外;链上 / 供应密度用的是今天的历史快照,源头会重算。',
+        '⚠️ 参数很敏感,别调:2018 起收盘成交,离场用 90 / 95 / 100 日线 ×9.0 / ×21.6 / ×18.6;确认天数 3 → 5 天 ×18.6 → ×8.8、回撤 −42% → −63%' +
+          '(bun run backtest btcCycle --grid,2026-12-09 Codex 复核)。不是平滑高原,别据此改用当前最好的那个值。',
+        '',
+        '下单:UTC 日线收盘 = 日本 9:00,之后看信号;IBIT 用限价 GTC EXTO 单在盘后 / 夜盘(美东 20:00 前后)成交,大多能贴近「收盘成交」那档。' +
+          '例外:夏令时的周五信号要等周日 20:00 开盘(晚 2 天),周六信号晚约 1 天。夜盘价差大,别挂市价单。',
+        `链上 AVIV / 供应密度停更超过 ${STALE_DAYS} 天就当缺数据(不判 ① ②、不累计便宜天数),源头恢复后自动接上。`,
       ].join('\n'),
     },
   ],

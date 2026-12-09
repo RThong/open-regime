@@ -51,10 +51,12 @@ export const CYCLE = {
   riskSell: 0,
   /**
    * 细带亮的档位:2 = 估值高 + SOPR 背离之外,还要动能回落(AVIV 低于 riskMomDays 天前)或破位(2026-12-09 用户定)。
-   * 2013 起亮 541 → 196 天、段 9 → 12;亮着的日子落在顶部区 39% → 53%;2013-01 / 2024-05 两段误报各剩 1 ~ 2 天。
+   * 2013 起亮 541 → 196 天(逐日算断成 37 截,加 riskShowHold 后图上 16 段);亮着的日子落在顶部区 39% → 53%;2013-01 / 2024-05 两段误报各剩 1 ~ 2 天。
    * 多数顶在过顶前后一周内亮;代价:2025-10 冲顶时 AVIV 还在涨,顶当天不亮(之前 06、08 月各亮过一段)
    */
   riskShow: 2,
+  /** 细带亮起后至少保持这么多天(含当天):横盘时「AVIV 低于 28 天前」天天翻,不保持会碎成一截一截(2026-12-09 用户定)。只管显示,档位 / 回测不受影响 */
+  riskShowHold: 7,
 };
 /** 回测扫参数用(server/backtest/strategies/btcCycle);看板只用默认的 CYCLE */
 export type CycleParams = typeof CYCLE;
@@ -120,8 +122,11 @@ export function closedOnly<T extends { date: string }>(pts: T[], today = new Dat
   return pts.filter((p) => p.date < today);
 }
 
-/** 升序点里日期 ≤ d − lag 天的最后一个的下标(没有 = −1) */
-function asOfIdx<T extends { date: string }>(pts: T[], lag = 0) {
+/** 链上日值最多比该用的那天(d − lag)旧这么多天:BRK 停更时旧值不能一直当新值用(否则「AVIV 连续 N 天 < 0.6」会凭旧值数下去) */
+export const STALE_DAYS = 2;
+
+/** 升序点里日期 ≤ d − lag 天的最后一个的下标(没有 = −1);给了 maxStale 时,比 d − lag 还旧超过 maxStale 天也算没有 */
+function asOfIdx<T extends { date: string }>(pts: T[], lag = 0, maxStale?: number) {
   return (d: string): number => {
     const t = addDays(d, -lag);
 
@@ -133,7 +138,10 @@ function asOfIdx<T extends { date: string }>(pts: T[], lag = 0) {
       else hi = mid;
     }
 
-    return lo - 1;
+    const i = lo - 1;
+    const stale = maxStale !== undefined && i >= 0 && pts[i].date < addDays(t, -maxStale);
+
+    return stale ? -1 : i;
   };
 }
 
@@ -160,6 +168,11 @@ function movingAvg(xs: number[], n: number): (number | undefined)[] {
   );
 
   return xs.map((_, i) => (i + 1 >= n ? (prefix[i + 1] - prefix[i + 1 - n]) / n : undefined));
+}
+
+/** 某天亮过,之后 n − 1 天都当亮着(只看过去,不看未来) */
+export function holdOn(flags: boolean[], n: number): boolean[] {
+  return flags.map((_, i) => flags.slice(Math.max(0, i - n + 1), i + 1).some(Boolean));
 }
 
 /** 每天:收盘在 365 日高点附近,且 SOPR 近 30 天的尖峰明显矮于前一年的尖峰(链上取前一天) */
@@ -200,9 +213,9 @@ export function btcCycle({ btc, aviv, density, liq, sopr }: CycleInputs, cfg: Cy
     .map((r) => ({ date: liqAvailable(r.date), wed: r.date, net: netScore(r) }));
   const at = {
     week: asOfIdx(weeks),
-    aviv: asOfIdx(aviv, 1),
-    avivBack: asOfIdx(aviv, 1 + cfg.riskMomDays),
-    density: asOfIdx(density, 1),
+    aviv: asOfIdx(aviv, 1, STALE_DAYS),
+    avivBack: asOfIdx(aviv, 1 + cfg.riskMomDays, STALE_DAYS),
+    density: asOfIdx(density, 1, STALE_DAYS),
     liq: asOfIdx(liqPts),
   };
 
@@ -382,8 +395,13 @@ export const BTC_CYCLE: CloseDef = {
       }),
     });
 
+    const lit = holdOn(
+      rows.map((r) => r.risk >= CYCLE.riskShow),
+      CYCLE.riskShowHold,
+    );
+
     return [
-      rows.map((r) => ({ time: r.date, value: r.risk >= CYCLE.riskShow ? 1 : 0 })),
+      rows.map((r, i) => ({ time: r.date, value: lit[i] ? 1 : 0 })),
       rows.map((r) => ({ time: r.date, value: r.tranche })),
     ];
   },
