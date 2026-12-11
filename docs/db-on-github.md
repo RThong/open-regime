@@ -6,7 +6,7 @@
 
 - **`RThong/open-regime`(本仓库,公开)**:全部抓取 / 计算代码。workflow 与库都不能放这里:公开仓库的 Release 人人能下,库里有授权数据,Actions 日志也公开。
 - **`RThong/market-snapshots`(私有)**:
-  - `db.yml` + `db/`(`release.sh` 上传下载与轮转、`check.ts` 上传前校验):**唯一写库的地方**。每轮 checkout `open-regime` 的 main 最新代码 → 下最新库 → 跑 job(默认 `auto`:每天 `crypto` + `sec`,JST 周二~周六另跑 `daily`;手动触发可指定)→ 校验 → 传回 `db` Release。所以改抓取逻辑照旧在本仓库改、推送,下一轮就用上。
+  - `db.yml` + `db/`(`release.sh` 上传下载与轮转、`check.ts` 上传前校验):**唯一写库的地方**。每轮 checkout `open-regime` 的 main 最新代码 → 下最新库 → 跑 job(默认 `auto`:每天 `crypto` + `sec`,JST 周二~周六且 JST 7 点后另跑 `daily`;手动触发可指定)→ 校验 → 传回 `db` Release。所以改抓取逻辑照旧在本仓库改、推送,下一轮就用上。
   - `fetch.sh` + `data` 分支:快照存档,见下「存档层」。
 - **本机只读**:`scripts/pull-db.sh` 下最新那份(launchd `com.mtv.pull` 每小时 + 登录时跑,`bun run dev` 启动前也跑;只算醒着的时间,睡眠后最多晚 1 小时;公司那台不装 `com.mtv.pull`,只在 `bun run dev` 启动时拉,想看新数据就重启 dev,用户 2026-12-03 定)。`gh` 的活动账号要是 RThong,切到别的账号拉库会 404。
   ⚠️ **库里只有落库的序列**:读时现拉的(FRED / EIA / e-Stat 等,见 AGENTS.md 取数总览)每台电脑都要在自己的 `.env` 配 key,没配就整条归 unavailable(2026-12-03 公司那台 `.env` 三个 key 为空,流动性 tab 全空;HY 利差能出是因为库里有镜像兜底)。**本机跑 `bun run job:*` / `--backfill` 只写本机副本**,等云上出了新附件、下一次拉库就被盖掉(本地 `-wal` 非空时拉库拒绝替换,先停 dev),只适合调试。
@@ -15,7 +15,8 @@
 
 - **主**:每轮 snapshot(存档)跑完接着跑(`workflow_run`;snapshot 由 cron-job.org 在 UTC 22:07 每天 / 23:17 工作日调)。
 - **补**:cron-job.org 每天 UTC 03:00 / 11:00(JST 12 / 20 点)调 `workflow_dispatch`,补美东夜里 / 次日才发布的源(认沽认购比、VIX 分解、FRED 等)。
-- GitHub 自带 `schedule` 在私有仓库不触发或晚约 5 小时,只当备用;推 `db/**` / `db.yml` 也会跑一轮。当天已成功的组自己跳过,多跑无害。
+- 推 `db/**` / `db.yml` 也会跑一轮。当天已成功的组自己跳过,多跑无害 —— **前提是不在美东数据发布前跑**:daily 按 JST 日期判「当天已成功」,午夜后、美东前一天的数还没发时跑,各组拿着旧数记成功,当天之后几轮全跳过。所以 auto 在 JST 7 点前不跑 daily。
+- **不设 GitHub 自带 `schedule`**(2026-12-12 删):私有仓库里不触发或晚约 5 小时。2026-12-10 UTC 13:00 那条拖到 16:29(= JST 12-11 01:29),ICE / Eris / SPX 25Δ / DTCC / Ornn 整天停在 12-09。
 - **想现在就抓一轮**:`gh workflow run db -R RThong/market-snapshots`,跑完(`gh run list -R RThong/market-snapshots -w db`)再 `bash scripts/pull-db.sh`。
 - 额度:三个任务一轮约 3 分钟,每月约 200 分钟,私有仓库免费 2000。
 - 各组成败照旧记在库里的 `job_run`,看顶栏状态灯 / 数据健康页;整轮挂了看 Actions 页。
