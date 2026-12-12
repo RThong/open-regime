@@ -5,8 +5,8 @@
 
 **库只由 GitHub Actions 写**(2026-12-02 起,私有仓库 `market-snapshots` 的 `db.yml`,存它的 `db` Release;见 `docs/db-on-github.md`)。
 本机的 `data/mtv.db` 是下载来的副本(`scripts/pull-db.sh`,launchd `com.mtv.pull` 每小时 + `bun run dev` 启动时;公司那台不装 launchd、只在 dev 启动时拉):**本机跑 job / `--backfill` 只写本机副本,
-最多一小时后被下一次 pull 盖掉**,只适合调试。下文各源的回填命令(`--backfill` 等)要在 Actions 上跑 —— `db.yml` 的 `jobs` 输入目前只认 daily / crypto / sec,
-真要回填时再给它加入口。
+最多一小时后被下一次 pull 盖掉**,只适合调试。下文各源的回填命令(`--backfill` 等)要在 Actions 上跑 —— `db.yml` 的 `jobs` 输入目前只认 daily / crypto / sec / eris_backfill(Eris 全历史文件补漏抓的天,2026-12-12 加),
+其它源真要回填时再照它加入口。
 
 ## 取数方式总览
 
