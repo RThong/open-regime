@@ -2,8 +2,11 @@
 // 与 pages/<视角>/ 里代码定义的内置 tab 完全分开(只是长得一样);以后内置 tab 也要迁到这里。
 import { type ChartDoc, parseChartDoc } from '../../views/chartDoc/chartDoc';
 
-/** tab 里的一块内容。现在只有图;以后加文字块就在这里加一种 kind */
-export type Block = { id: string; kind: 'chart'; doc: ChartDoc };
+/**
+ * tab 里的一块内容:图(ChartDoc),或代码写好的固定卡片(只引用、不带配置)。
+ * industryMonitor = 产业监控页头(阶段 + 综合分 + 维度卡,见 views/industryMonitor);它的历史图仍是普通 chart 块
+ */
+export type Block = { id: string; kind: 'chart'; doc: ChartDoc } | { id: string; kind: 'industryMonitor' };
 export type DashboardTab = { id: string; label: string; blocks: Block[] };
 export type DashboardPersp = { id: string; label: string; tabs: DashboardTab[] };
 export type Dashboard = { v: 1; perspectives: DashboardPersp[] };
@@ -19,7 +22,9 @@ function hasIdLabel(x: unknown): x is { id: string; label: string } & Record<str
 }
 
 function parseBlock(x: unknown): Block | null {
-  if (!isObj(x) || typeof x.id !== 'string' || x.kind !== 'chart') return null;
+  if (!isObj(x) || typeof x.id !== 'string') return null;
+  if (x.kind === 'industryMonitor') return { id: x.id, kind: 'industryMonitor' };
+  if (x.kind !== 'chart') return null;
 
   const doc = parseChartDoc(x.doc);
 

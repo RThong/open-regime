@@ -1,3 +1,4 @@
+import type { Database } from 'bun:sqlite';
 import { Hono } from 'hono';
 import { resolve } from 'node:path';
 import { PROJECT_ROOT } from '../config';
@@ -79,7 +80,13 @@ import {
   shouldCache,
   SEC_BUYER_SERIES,
 } from './regimePolicy';
-import { toOhlc, readDbBacked, readSecSeries } from './regimeDb';
+import { toOhlc, readDbBacked, readSecSeries, readCdsBp, readCloudRevYoy, readQuarterGm } from './regimeDb';
+import {
+  buildInputs,
+  monitorHistory,
+  MONITOR_SERIES,
+  type SeriesMap as MonitorMap,
+} from '../../shared/calc/industryMonitor';
 import {
   btcRealizedLoss,
   btcSthSopr,
@@ -151,6 +158,43 @@ function stampedeRead(
 }
 
 /**
+ * 产业监控(看板 AI › 产业 首块):逐日综合分、满分覆盖、三档阶段色带,外加卡片要的单季毛利率与云收入同比。
+ * 照 stampedeRead:CDS / 财报是 job 写库的,跟着库读每次现算,不进 6h 缓存 —— 历史图最后一点才与页头(每次现读)一致。
+ * live = 缓存里的现拉序列(买方 ROIC / WACC、LME 铜);sec = 本次读库的基本面;prices = 缓存里的 SLV / GLD / SMH。
+ */
+function monitorRead(
+  db: Database,
+  live: Record<string, Point[]>,
+  sec: Record<string, Point[]>,
+  prices: Record<string, Point[]> | undefined,
+): { series: Record<string, Point[]>; unavailable: string[] } {
+  const cdsNames = MONITOR_SERIES.filter((k) => k.startsWith('cds:')).map((k) => k.slice(4));
+  const extra: Record<string, Point[]> = {
+    imGmQNvda: readQuarterGm(db, 'NVDA'),
+    imGmQMu: readQuarterGm(db, 'MU'),
+    imCloudYoyAmzn: readCloudRevYoy(db, 'AMZN'),
+    imCloudYoyGoogl: readCloudRevYoy(db, 'GOOGL'),
+    // 现拉的价格腿也发出去:页头按这三条算市场定价,和历史图同一份(不另走 /api/yahoo,那边缓存时刻不同)
+    imSlv: prices?.SLV ?? [],
+    imGld: prices?.GLD ?? [],
+    imSmh: prices?.SMH ?? [],
+  };
+  const input: MonitorMap = { ...live, ...sec, ...extra, ...readCdsBp(db, cdsNames) };
+  const h = monitorHistory(buildInputs(input));
+  const all: Record<string, Point[]> = {
+    ...extra,
+    imScore: h.score,
+    imCoverage: h.coverage,
+    imStageGreen: h.stage.green,
+    imStageYellow: h.stage.yellow,
+    imStageRed: h.stage.red,
+  };
+  const series = Object.fromEntries(Object.entries(all).filter(([, rows]) => rows.length));
+
+  return { series, unavailable: Object.keys(all).filter((k) => !series[k]) };
+}
+
+/**
  * 宏观 / regime 指标:现拉外部源(零存储,见 spec),并行 + 优雅降级 + 内存 TTL 缓存。
  * 单源失败(FRED key 缺 / CBOE 符号 404 / CNN 反爬)→ 归入 unavailable,其余照常返回,不整体 500。
  * 净流动性 / 回购利差为读时派生(净流动性锚在周三、回购利差锚在 SOFR 营业日,见各自注释)。
@@ -166,7 +210,12 @@ export const regimeRoute = new Hono().get('/', async (c) => {
     const job = readDbBacked(db, cache.moveLive, cache.sofrLive, cache.hyOasLive ?? []);
     return c.json({
       ...cache.body,
-      ...mergeDbRead(cache.body, [sec, job, stampedeRead(cache.body.series, job.series)]),
+      ...mergeDbRead(cache.body, [
+        sec,
+        job,
+        stampedeRead(cache.body.series, job.series),
+        monitorRead(db, cache.body.series, sec.series, cache.monitorPrices),
+      ]),
       refreshing,
       partial,
     });
@@ -410,6 +459,15 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
         .then((pairs) => Object.fromEntries(pairs))
         .catch(warnNull('Yahoo 买方股价'))
     : Promise.resolve(null);
+  // 产业监控的市场定价腿(SLV / GLD / SMH 收盘,同 GLD / SMH 图的口径);沿用上次只软标(见 trackSoft)
+  const IM_KEYS: SeriesKey[] = ['imScore', 'imCoverage'];
+  const monitorPricesP = Promise.all(
+    ['SLV', 'GLD', 'SMH'].map((t) =>
+      trackSoft(IM_KEYS, spotBars(t)).then((bars) => [t, bars.map((b) => ({ date: b.date, value: b.close }))] as const),
+    ),
+  )
+    .then((pairs) => Object.fromEntries(pairs) as Record<string, Point[]>)
+    .catch(warnNull('Yahoo SLV / GLD / SMH'));
   // Coinbase BTC-USD 日成交量(2015-07 起,每页 300 天,约 14 个串行请求)
   const btcVolumeP = fetchBtcVolume().catch(warnNull('Coinbase BTC 成交量'));
   // QQQ / BTC 现货与 BRK 链上:原先由 job 落库,改现拉(live/market 自带缓存,与 /api/vrp 共用一份)
@@ -893,12 +951,11 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const kd = (raw.daaa ?? []).flatMap((p) =>
     baa.has(p.date) ? [{ date: p.date, value: (p.value + baa.get(p.date)!) / 2 }] : [],
   );
-  put(
-    'buyerWacc',
+  const wacc =
     buyerSet && erp && buyerPrices && dgs10 && kd.length
       ? aggregateWacc(buyerSet, { prices: buyerPrices, spy: buyerPrices.SPY ?? [], rf: dgs10, erp, kd })
-      : undefined,
-  );
+      : undefined;
+  put('buyerWacc', wacc);
   // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2015-07 起全给
   put('btcVolume', btcVolume ?? undefined);
   // CFLMI 不截 2018:源头 2008-07 起,全给(宏观从 1995 起,见 MACRO_HISTORY_START_DATE)
@@ -1212,6 +1269,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   } finally {
     db.close();
   }
+  // 产业监控本身每次请求现算(见 monitorRead),这里只把现拉的价格腿随缓存存下
+  const monitorPrices = (await monitorPricesP) ?? undefined;
 
   // 踩踏监控:阶段三的 0/1 标记(历史图的红底;阶段一 / 二 / 四不画,叠在一起看着像六七个阶段)、断崖亮灯日。
   // 输入全是现拉的 CBOE 序列,随缓存一起算;升级要读库里的认沽认购比,每次请求现算(见 stampedeRead)
@@ -1251,5 +1310,5 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   // 全部源都打(按耗时降序),一行:定位慢源要看到每一个,不只最慢几个。
   const bySlowest = timings.sort((a, b) => b[1] - a[1]).map(([name, ms]) => `${name} ${(ms / 1000).toFixed(1)}s`);
   console.log(`[regime] 现拉 ${((performance.now() - t0) / 1000).toFixed(1)}s;各源耗时:${bySlowest.join(', ')}`);
-  return { value: { body, moveLive: raw.move ?? [], sofrLive, hyOasLive: raw.hyOas ?? [] }, complete };
+  return { value: { body, moveLive: raw.move ?? [], sofrLive, hyOasLive: raw.hyOas ?? [], monitorPrices }, complete };
 }

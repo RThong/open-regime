@@ -3,8 +3,10 @@ import { adLine, preferLive, rollingMean, type Point } from '../analytics/regime
 import { OIS_INPUT_TENORS, hikesByTenor } from '../../shared/calc/policyPath';
 import type { SeriesKey } from '../../shared/regimeSeries';
 import { nearMinusFar } from '../analytics/termStructure';
-import { getMarketSeries } from '../storage/repository';
-import { cdsPriceToSpreadBp } from '../analytics/rateCurves';
+import { getMarketSeries, getSecFundamentals } from '../storage/repository';
+import { cdsPriceToSpreadBp, USD_CDS } from '../analytics/rateCurves';
+import { AI_CDS } from '../../shared/rateCurveDefs';
+import { calQuarter } from '../../shared/calc/calQuarter';
 import {
   BUYER_FCF_SERIES,
   BUYER_FCFQ_SERIES,
@@ -204,4 +206,53 @@ export function readSecSeries(db: Database): {
 
   // 被断档裁掉的点不再回报(前端 SEC 提示已撤,2026-12):看板图的说明里写着各格已知的裁剪
   return { series, unavailable };
+}
+
+/**
+ * AI CDS 里几家美元名字的约定利差(bp),键 = `cds:<显示名>`,与「AI CDS」图同一口径(routes/yieldCurve 的 buildAiCds):
+ * ICE 结算价为准,ICE 开始存之前接 DTCC 成交回填的那段。给产业监控的融资项用。
+ */
+export function readCdsBp(db: Database, names: readonly string[]): Record<string, Point[]> {
+  return Object.fromEntries(
+    AI_CDS.filter((c) => names.includes(c.name) && !c.jpy).map((c) => {
+      const main = getMarketSeries(db, `ICE_CDS_${c.ticker}`);
+      const first = main[0]?.date ?? '9999-12-31';
+      const head = getMarketSeries(db, `DTCC_CDS_${c.ticker}`).filter((r) => r.date < first);
+      const bp = [...head, ...main]
+        .map((r) => ({ date: r.date, value: cdsPriceToSpreadBp(r.value, c.coupon, USD_CDS) }))
+        .filter((p) => Number.isFinite(p.value));
+      return [`cds:${c.name}`, bp];
+    }),
+  );
+}
+
+/**
+ * 云收入单季同比 %(SEC 分部科目 cloudRev,逐份申报实例抽出、存在 sec_fundamentals),点落在财季期末。
+ * 只做产业监控的展示项:AMZN / GOOGL 序列完整,ORCL 只有 9 季,不接。
+ */
+export function readCloudRevYoy(db: Database, ticker: string): Point[] {
+  const rows = getSecFundamentals(db, ticker).filter((r) => r.concept === 'cloudRev');
+  const byQ = new Map(rows.map((r) => [calQuarter(r.periodEnd), r.value]));
+  const prevQ = (q: string) => `${Number(q.slice(0, 4)) - 1}${q.slice(4)}`;
+
+  return rows.flatMap((r) => {
+    const base = byQ.get(prevQ(calQuarter(r.periodEnd)));
+    return base && base > 0 ? [{ date: r.periodEnd, value: (r.value / base - 1) * 100 }] : [];
+  });
+}
+
+/**
+ * 单季毛利率 %(1 − 单季营业成本 ÷ 单季营收),点落在财季期末。产业监控的上游项用:
+ * 不用 fund:<ticker>:gm(那是 TTM,再取「近 4 季高点」等于平滑两层,红灯几乎亮不起来 —— 用户 2026-12-13 定改单季)。
+ */
+export function readQuarterGm(db: Database, ticker: string): Point[] {
+  const rows = getSecFundamentals(db, ticker);
+  const cogs = new Map(rows.filter((r) => r.concept === 'cogs').map((r) => [r.periodEnd, r.value]));
+
+  return rows.flatMap((r) => {
+    const c = cogs.get(r.periodEnd);
+    return r.concept === 'revenue' && c !== undefined && r.value > 0
+      ? [{ date: r.periodEnd, value: (1 - c / r.value) * 100 }]
+      : [];
+  });
 }

@@ -29,6 +29,8 @@ export type RegimeCached = {
   sofrLive: Point[];
   /** HY OAS 现拉腿,同 moveLive(库里是 daily job 镜像的长历史,见 jobs/creditSpreadSnapshot)。加这个字段前落盘的旧快照里没有 */
   hyOasLive?: Point[];
+  /** 产业监控的市场定价腿(SLV / GLD / SMH 收盘):监控本身每次请求现算(要读库),这几条现拉的随缓存存着。旧快照里没有 */
+  monitorPrices?: Record<string, Point[]>;
 };
 
 /**

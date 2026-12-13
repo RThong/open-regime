@@ -387,6 +387,22 @@ export const REGIME_SERIES = [
   'buyerWacc',
   // Damodaran 月度隐含股权风险溢价 %(NYU Stern xlsx,读时现拉,见 fetchers/damodaranErp)
   'erpDamodaran',
+  // 产业监控(shared/calc/industryMonitor):逐日综合分 0–100、满分覆盖(能算的项合计多少分)、三档阶段 0/1 色带
+  'imScore',
+  'imCoverage',
+  'imStageGreen',
+  'imStageYellow',
+  'imStageRed',
+  // 云收入单季同比 %(SEC 分部科目,只展示、不计分)
+  'imCloudYoyAmzn',
+  'imCloudYoyGoogl',
+  // 单季毛利率 %(库里单季营收 / 成本现算;fund:*:gm 是 TTM)
+  'imGmQNvda',
+  'imGmQMu',
+  // 市场定价腿的收盘(SLV / GLD / SMH,Yahoo close),页头与历史图共用
+  'imSlv',
+  'imGld',
+  'imSmh',
 
   // ── 背景标记(0 / 1,画成背景色带)
   'oilRollCrack',

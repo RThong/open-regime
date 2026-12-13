@@ -9,6 +9,9 @@
 // ⚠️ 流量取**最新申报**(含重述)的值:历史会被事后回改,不是当时看到的数。
 // ⚠️ 季度值落在日历季末,但财报季末后 3~6 周才发:逐日对比(回测 / 扫描)要按发布日错开(见 AGENTS.md「无前视」)。
 import type { CompanyFacts, FactRow } from './secFundamentals';
+import { calQuarter, quarterEnd } from '../../shared/calc/calQuarter';
+
+export { calQuarter };
 
 type Point = { date: string; value: number };
 
@@ -64,17 +67,6 @@ export const SPLITS: Record<string, [string, number][]> = {
 const DAY = 86_400_000;
 function days(start: string, end: string) {
   return (Date.parse(end) - Date.parse(start)) / DAY;
-}
-
-/** 财季期末 → 日历季度(往前挪 15 天容错) */
-export function calQuarter(end: string): string {
-  const d = new Date(Date.parse(end) - 15 * DAY);
-  return `${d.getUTCFullYear()}Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
-}
-
-const QUARTER_END = ['03-31', '06-30', '09-30', '12-31'];
-export function quarterEnd(q: string): string {
-  return `${q.slice(0, 4)}-${QUARTER_END[Number(q[5]) - 1]}`;
 }
 
 /** q 往前(负)/ 往后数 n 个季度 */
