@@ -42,6 +42,8 @@ export function openXlsx(buf: ArrayBuffer) {
   const rels = read('xl/_rels/workbook.xml.rels');
 
   return {
+    /** 工作簿用 1904 日期系统(Mac 老文件):日期序号要多加 1462 天才是 1900 系统的值 */
+    date1904: /<workbookPr[^>]*\bdate1904="(1|true)"/.test(workbook ?? ''),
     sheet: (name: string) => {
       const path = workbook && rels ? resolveSheetPath(workbook, rels, name) : null;
       return path ? read(path) : null;

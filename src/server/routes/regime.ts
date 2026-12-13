@@ -77,6 +77,7 @@ import {
   fillFromPrev,
   resolveCape,
   shouldCache,
+  SEC_BUYER_SERIES,
 } from './regimePolicy';
 import { toOhlc, readDbBacked, readSecSeries } from './regimeDb';
 import {
@@ -84,6 +85,8 @@ import {
   btcSthSopr,
   btcSupplyDensity,
   btcValuation,
+  buyerFundamentals,
+  damodaranErp,
   cboeStart,
   closedBars,
   spotBars,
@@ -91,6 +94,7 @@ import {
   volIndex,
 } from '../live/market';
 import { rollingSharpe } from '../analytics/sharpe';
+import { aggregateRoic, aggregateWacc, BUYER_TICKERS } from '../analytics/buyerRoic';
 import type { OhlcBar } from './regimeKeys';
 import { quarterEndIso } from '../fetchers/quarter';
 
@@ -213,6 +217,14 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
       if (r.stale) liveStale.push(...keys);
       return r.value;
     });
+  // 同上但**不挡缓存**:AI 买方 ROIC / WACC(季频)沿用上次只在图上标「沿用上次」,整份照常长缓存 ——
+  // 最新季丢失时缓存层会一直沿用上一份(strictTail),挡缓存的话整条路由会每 10 分钟全量重拉一遍
+  const softStale: string[] = [];
+  const trackSoft = <T>(keys: SeriesKey[], p: Promise<Live<T>>): Promise<T> =>
+    p.then((r) => {
+      if (r.stale) softStale.push(...keys);
+      return r.value;
+    });
 
   // 并行拉全部原始源。key 为内部名,后面映射到对外序列名。
   const src = {
@@ -272,6 +284,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     phillyFuture: fredSeries('GAFDFSA066MSFRBPHI', MACRO_HISTORY_START_DATE),
     // 实际 GDP 环比年化(季频 %,BEA)。FRED 把季度记在季初(2026-07-01 = Q3),改落季末(fetchers/quarter 的约定):
     // 落季初会让读数比季度结束还早三个月出现在图上
+    // Moody's 老牌 Aaa / Baa 公司债收益率(日频 %):两者均值当 AI 买方 WACC 的债务成本(五家评级在 AAA~BBB 之间)。
+    // 不用 ICE BofA A 档利差:FRED 只留 3 年,库里那段 2021-04 ~ 2023-11 缺(见 AGENTS.md FRED 行)
+    daaa: fredSeries('DAAA'),
+    dbaa: fredSeries('DBAA'),
     gdpReal: fredSeries('A191RL1Q225SBEA', MACRO_HISTORY_START_DATE).then((rows) =>
       rows.flatMap((p) => {
         const end = quarterEndIso(p.date.slice(0, 4), (Number(p.date.slice(5, 7)) + 2) / 3);
@@ -362,6 +378,38 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const lmeCopperP = fetchLme3m('LME_Cu_cash', Number(HISTORY_START_DATE.slice(0, 4))).catch(
     warnNull('Westmetall LME 铜'),
   );
+  // AI 链买方合计 ROIC / WACC(SEC companyfacts 五家 + 股价 + Damodaran ERP,见 analytics/buyerRoic)。
+  // SEC 冷启动要下约 20MB:限时 30 秒,超时这次当拉不到(后台照拉完、进 12h 缓存,下一轮就有),不拖住 /api/regime
+  // 没配 SEC_USER_AGENT(公司电脑)就不拉:这 5 条不显示,也不挡整份缓存(见 shouldCache)
+  const secUa = Boolean(process.env.SEC_USER_AGENT);
+  if (!secUa) console.warn('[regime] 未配 SEC_USER_AGENT,AI 买方 ROIC / WACC 不可用(其余不受影响)');
+  const timeLimit = <T>(p: Promise<T>, ms: number): Promise<T> =>
+    Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(`超过 ${ms / 1000} 秒`)), ms))]);
+  const buyerSetP = secUa
+    ? timeLimit(trackSoft([...SEC_BUYER_SERIES], buyerFundamentals()), 30_000).catch(warnNull('SEC 买方五家'))
+    : Promise.resolve(null);
+  // ERP 本身是普通序列(沿用上次照常挡缓存);它带出的 WACC 只软标
+  const erpP = damodaranErp()
+    .then((r) => {
+      if (r.stale) {
+        liveStale.push('erpDamodaran');
+        softStale.push('buyerWacc');
+      }
+      return r.value;
+    })
+    .catch(warnNull('Damodaran ERP'));
+  // 拆股调整后的收盘(Yahoo close),与反推的稀释股数同口径;β 对 SPY。没配 SEC UA 时 WACC 算不了,不拉
+  const buyerPricesP = secUa
+    ? Promise.all(
+        [...BUYER_TICKERS, 'SPY'].map((t) =>
+          trackSoft(['buyerWacc'], spotBars(t)).then(
+            (bars) => [t, bars.map((b) => ({ date: b.date, value: b.close }))] as const,
+          ),
+        ),
+      )
+        .then((pairs) => Object.fromEntries(pairs))
+        .catch(warnNull('Yahoo 买方股价'))
+    : Promise.resolve(null);
   // Coinbase BTC-USD 日成交量(2015-07 起,每页 300 天,约 14 个串行请求)
   const btcVolumeP = fetchBtcVolume().catch(warnNull('Coinbase BTC 成交量'));
   // QQQ / BTC 现货与 BRK 链上:原先由 job 落库,改现拉(live/market 自带缓存,与 /api/vrp 共用一份)
@@ -832,6 +880,25 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     put(out, breadthSec?.get(sector));
   });
   put('lmeCopper3m', lmeCopper ? fromHistoryStart(lmeCopper) : undefined);
+
+  const [buyerSet, erp, buyerPrices] = await Promise.all([buyerSetP, erpP, buyerPricesP]);
+  put('erpDamodaran', erp ?? undefined);
+  const roic = buyerSet ? aggregateRoic(buyerSet) : undefined;
+  put('buyerRoic', roic?.roic);
+  put('buyerRoicMarginal', roic?.marginal);
+  put('buyerNopatMargin', roic?.margin);
+  put('buyerTurnover', roic?.turnover);
+  // 债务成本 = Moody's Aaa / Baa 收益率同日均值
+  const baa = new Map((raw.dbaa ?? []).map((p) => [p.date, p.value]));
+  const kd = (raw.daaa ?? []).flatMap((p) =>
+    baa.has(p.date) ? [{ date: p.date, value: (p.value + baa.get(p.date)!) / 2 }] : [],
+  );
+  put(
+    'buyerWacc',
+    buyerSet && erp && buyerPrices && dgs10 && kd.length
+      ? aggregateWacc(buyerSet, { prices: buyerPrices, spy: buyerPrices.SPY ?? [], rf: dgs10, erp, kd })
+      : undefined,
+  );
   // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2015-07 起全给
   put('btcVolume', btcVolume ?? undefined);
   // CFLMI 不截 2018:源头 2008-07 起,全给(宏观从 1995 起,见 MACRO_HISTORY_START_DATE)
@@ -1160,7 +1227,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   // 没配 key 时 EIA 那 14 条恒缺 —— 与 SEC 同属「必然缺」,不能让它把缓存永久关掉。
   // 配了 key 才缺则是真失败(网络/源结构变了),照旧挡住缓存等下次重试。
   const complete =
-    shouldCache(unavailable, { hasEiaKey: Boolean(eiaKey), hasEstatKey: Boolean(estatKey) }) &&
+    shouldCache(unavailable, { hasEiaKey: Boolean(eiaKey), hasEstatKey: Boolean(estatKey), hasSecUa: secUa }) &&
     !jgbVix?.degraded &&
     !liveStale.length &&
     !capeRes.stale;
@@ -1175,6 +1242,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     ...sofrFallback,
     ...(jgb.usedPrev ? ['jgbVix'] : []),
     ...liveStale,
+    ...softStale.filter((k, i) => softStale.indexOf(k) === i && !liveStale.includes(k)),
     ...ecyFallback,
     ...capeFallback,
   ];

@@ -678,6 +678,43 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   gpuH200: { ...daily('AI 链', 'GPU 租赁价 H200', '$/GPU·时', ['gpu', '算力']), weekends: true },
   gpuB200: { ...daily('AI 链', 'GPU 租赁价 B200', '$/GPU·时', ['gpu', '算力']), weekends: true },
   gpuB300: { ...daily('AI 链', 'GPU 租赁价 B300', '$/GPU·时', ['gpu', '算力']), weekends: true },
+  // ── AI 链买方五家合计(季频,日历季末一点;财报季末后 3~6 周才发)
+  buyerRoic: {
+    label: 'AI 买方合计 ROIC (TTM)',
+    category: 'AI 链',
+    freq: '季',
+    unit: '%',
+    aliases: ['roic', '资本回报'],
+  },
+  buyerRoicMarginal: {
+    label: 'AI 买方合计 边际 ROIC(同比增量)',
+    category: 'AI 链',
+    freq: '季',
+    unit: '%',
+    aliases: ['roic', '边际', 'marginal'],
+  },
+  buyerNopatMargin: {
+    label: 'AI 买方合计 税后经营利润率 (TTM)',
+    category: 'AI 链',
+    freq: '季',
+    unit: '%',
+    aliases: ['nopat', '利润率', 'roic'],
+  },
+  buyerTurnover: {
+    label: 'AI 买方合计 资本周转率 (TTM 营收 ÷ 投入资本)',
+    category: 'AI 链',
+    freq: '季',
+    unit: '%',
+    aliases: ['周转率', 'turnover', 'roic'],
+  },
+  buyerWacc: { label: 'AI 买方合计 WACC', category: 'AI 链', freq: '季', unit: '%', aliases: ['wacc', '资本成本'] },
+  erpDamodaran: {
+    label: '美股隐含股权风险溢价 ERP (Damodaran)',
+    category: '估值·结构',
+    freq: '月',
+    unit: '%',
+    aliases: ['erp', '风险溢价', 'damodaran', 'equity risk premium'],
+  },
 
   // ── 派生量的原始腿(前端 calc 现算差 / 比值用;以前只在服务端内部用)
   iorb: { ...daily('利率', 'IORB 准备金利率', '%', ['联储', 'fed']), weekends: true },

@@ -19,6 +19,10 @@ import {
   fetchBtcSthSopr,
   type BtcValuation,
 } from '../fetchers/brkSupplyDensity';
+import { createSecFetcher } from '../fetchers/secXbrl';
+import { fetchDamodaranErp } from '../fetchers/damodaranErp';
+import { aggregateRoic, BUYER_TICKERS, extractBuyer, type BuyerSet } from '../analytics/buyerRoic';
+import { SEC_COMPANIES } from '../../shared/aiChain';
 import { PRICE_HISTORY_START_DATE, PROJECT_ROOT } from '../config';
 import { lastClosedTradingDate } from '../analytics/tradingCalendar';
 
@@ -27,6 +31,8 @@ type Point = { date: string; value: number };
 export type Live<T> = { value: T; stale: boolean };
 
 const TTL_MS = 60 * 60 * 1000;
+// 季频 / 月频源:半天拉一次就够(SEC 五家 companyfacts 合计约 20MB)
+const SLOW_TTL_MS = 12 * TTL_MS;
 const RETRY_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CACHE_DIR = resolve(PROJECT_ROOT, 'data', 'cache', 'live');
@@ -81,6 +87,7 @@ async function refresh<T>(
   load: () => Promise<T>,
   series: (v: T) => { date: string }[][],
   prev: Entry | undefined,
+  { ttl, strictTail }: CacheRule,
 ): Promise<Entry> {
   const now = Date.now();
   try {
@@ -90,6 +97,7 @@ async function refresh<T>(
     if (cut.head) throw new Error('结果首日比上一份晚(源只回了一段?)');
     // 末日变早只在上一份不到 1 天时拒收 —— 上一份若本身带了个后来被源撤掉的日期,不设上限会永远卡在旧值上;
     // 过了 1 天宁可照收(告警一行),最新日期变旧由数据健康页报出来
+    if (cut.tail && strictTail) throw new TailRejected();
     if (cut.tail && now - prev!.fetchedAt < DAY_MS) throw new Error('结果末日比上一份早(源截短?)');
     if (cut.tail) console.warn(`[live] ${key} 末日比上一份早,上一份已超过 1 天,照收`);
     const entry = { value, fetchedAt: now, checkedAt: now, stale: false };
@@ -99,8 +107,10 @@ async function refresh<T>(
   } catch (e) {
     if (!prev) throw e;
     console.warn(`[live] ${key} 刷新失败,沿用上一份: ${(e as Error).message}`);
-    // 把「上次尝试」往前挪,让它 RETRY_MS 后就再试,而不是粘满一个 TTL
-    const entry = { ...prev, checkedAt: now - TTL_MS + RETRY_MS, stale: true };
+    // 把「上次尝试」往前挪,让它 RETRY_MS 后就再试,而不是粘满一个 TTL。
+    // strictTail 拒收例外:源侧科目改名不会 10 分钟就好,按正常 TTL 再试,别每 10 分钟重下一遍
+    const retryAt = e instanceof TailRejected ? now : now - ttl + RETRY_MS;
+    const entry = { ...prev, checkedAt: retryAt, stale: true };
     mem.set(key, entry);
     return entry;
   }
@@ -112,17 +122,30 @@ async function refresh<T>(
  */
 export type LiveOpts = { fresh?: boolean };
 
+/**
+ * ttl:多久重拉一次。strictTail:末日变早**永远**拒收(缺省只在上一份不到 1 天时拒收)——
+ * 季频的派生序列用:最新季丢了多半是源侧科目改名,健康页按季频门槛要 200 多天才报,不能过 1 天就照收
+ */
+type CacheRule = { ttl: number; strictTail?: boolean };
+
+class TailRejected extends Error {
+  constructor() {
+    super('结果末日比上一份早(strictTail:源侧科目改名 / 消失?),一直沿用上一份');
+  }
+}
+
 /** series:把值拆成若干条按日期升序的序列,用来判截短。并发请求合并成一次。 */
 function cached<T>(
   key: string,
   load: () => Promise<T>,
   series: (v: T) => Dated[],
   opts: LiveOpts = {},
+  rule: CacheRule = { ttl: TTL_MS },
 ): Promise<Entry> {
   const prev = mem.get(key) ?? readSnapshot(key);
-  if (prev && !opts.fresh && Date.now() - prev.checkedAt < TTL_MS) return Promise.resolve(prev);
+  if (prev && !opts.fresh && Date.now() - prev.checkedAt < rule.ttl) return Promise.resolve(prev);
 
-  const running = inflight.get(key) ?? refresh(key, load, series, prev).finally(() => inflight.delete(key));
+  const running = inflight.get(key) ?? refresh(key, load, series, prev, rule).finally(() => inflight.delete(key));
   inflight.set(key, running);
   return running;
 }
@@ -281,4 +304,28 @@ export async function btcValuation(opts?: LiveOpts): Promise<Live<BtcValuation>>
     return { mvrv: checkedDaily('BRK MVRV', mvrv, BTC_START), aviv: checkedDaily('BRK AVIV', aviv, BTC_START) };
   };
   return live(await cached('brk-valuation', load, (v: BtcValuation) => [v.mvrv, v.aviv], opts));
+}
+
+/**
+ * AI 链买方五家的季度读数(SEC companyfacts → 按日历季度的损益 / 存量 / 股数,见 analytics/buyerRoic)。
+ * 缓存的是抽好的小表,不是 20MB 原文;半天拉一次。
+ */
+export async function buyerFundamentals(): Promise<Live<BuyerSet>> {
+  const buyers = SEC_COMPANIES.filter((c) => (BUYER_TICKERS as readonly string[]).includes(c.ticker) && c.cik);
+  const load = async () => {
+    const sec = createSecFetcher();
+    const sets = await Promise.all(
+      buyers.map(async (c) => [c.ticker, extractBuyer(await sec.companyFacts(c.cik!), c.ticker)] as const),
+    );
+    return Object.fromEntries(sets) as BuyerSet;
+  };
+  // 截短判据除了各家的季度行,还看算得出的合计 ROIC 序列:某个科目在 SEC 那边改名 / 消失时,季度行照样在,
+  // 但那家那季缺必需项 → 合计少了最新一季。拿它比末日,新结果比上一份短就**一直**沿用上一份(标「沿用上次」)
+  const series = (v: BuyerSet) => [...Object.values(v), aggregateRoic(v).roic];
+  return live(await cached('sec-buyers', load, series, {}, { ttl: SLOW_TTL_MS, strictTail: true }));
+}
+
+/** Damodaran 月度隐含 ERP(%,月初一点,2016 起)。 */
+export async function damodaranErp(): Promise<Live<Point[]>> {
+  return live(await cached('damodaran-erp', fetchDamodaranErp, one<Point>, {}, { ttl: SLOW_TTL_MS }));
 }

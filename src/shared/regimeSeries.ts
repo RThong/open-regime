@@ -379,6 +379,15 @@ export const REGIME_SERIES = [
   'brent',
   'rbob',
 
+  // ── AI 链买方(MSFT GOOGL AMZN META ORCL)合计 ROIC / WACC,季频 %,读时现拉 SEC companyfacts(见 analytics/buyerRoic)
+  'buyerRoic',
+  'buyerRoicMarginal',
+  'buyerNopatMargin',
+  'buyerTurnover',
+  'buyerWacc',
+  // Damodaran 月度隐含股权风险溢价 %(NYU Stern xlsx,读时现拉,见 fetchers/damodaranErp)
+  'erpDamodaran',
+
   // ── 背景标记(0 / 1,画成背景色带)
   'oilRollCrack',
   'oilRollBrentWti',

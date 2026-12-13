@@ -126,6 +126,7 @@ export function fillFromPrev(body: RegimeBody, prev: RegimeBody | undefined): Re
  *  · `fund:` —— SEC 季频,靠独立 job 逐季攒,从没跑过 job 的库里必然缺。
  *  · EIA 那 14 条(见 `EIA_SERIES`),**且仅当没配 key 时** —— 那是配置状态,不是失败。
  *  · e-Stat 那条(新核心核心 CPI),同样**仅当没配 ESTAT_APP_ID 时**。
+ *  · AI 买方 ROIC / WACC 那 5 条(见 `SEC_BUYER_SERIES`),**仅当没配 SEC_USER_AGENT 时**(读时现拉 SEC,要这个 UA)。
  *
  * ⚠️ 第二条的「仅当」是要害:配了 key 还缺 = 网络挂了或源结构变了,属 transient,
  * 就该算不完整、10 分钟后重试。一律豁免的话会把降级结果缓存 6 小时、还写进盘上快照。
@@ -134,10 +135,14 @@ export function fillFromPrev(body: RegimeBody, prev: RegimeBody | undefined): Re
  */
 export function shouldCache(
   unavailable: readonly string[],
-  { hasEiaKey, hasEstatKey }: { hasEiaKey: boolean; hasEstatKey: boolean },
+  { hasEiaKey, hasEstatKey, hasSecUa = true }: { hasEiaKey: boolean; hasEstatKey: boolean; hasSecUa?: boolean },
 ): boolean {
-  // e-Stat 同理:没配 appId 时新核心核心 CPI 恒缺,是配置状态不是失败。
-  const exempt = new Set<string>([...(hasEiaKey ? [] : EIA_SERIES), ...(hasEstatKey ? [] : ESTAT_SERIES)]);
+  // e-Stat / SEC 同理:没配 key / UA 时那几条恒缺,是配置状态不是失败。
+  const exempt = new Set<string>([
+    ...(hasEiaKey ? [] : EIA_SERIES),
+    ...(hasEstatKey ? [] : ESTAT_SERIES),
+    ...(hasSecUa ? [] : SEC_BUYER_SERIES),
+  ]);
 
   return unavailable.every((n) => n.startsWith(FUND_KEY_PREFIX) || exempt.has(n));
 }
@@ -169,3 +174,12 @@ export const EIA_SERIES: readonly SeriesKey[] = [
 
 /** 只在配了 e-Stat appId 时才有的序列(见 shouldCache)。 */
 export const ESTAT_SERIES: readonly SeriesKey[] = ['jpCoreCoreCpiYoy'];
+
+/** AI 买方合计 ROIC / WACC:读时现拉 SEC companyfacts,没配 SEC_USER_AGENT(公司电脑)时恒缺 */
+export const SEC_BUYER_SERIES: readonly SeriesKey[] = [
+  'buyerRoic',
+  'buyerRoicMarginal',
+  'buyerNopatMargin',
+  'buyerTurnover',
+  'buyerWacc',
+];

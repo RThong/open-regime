@@ -19,7 +19,19 @@ export type HealthOverride = {
 const JP_DAILY: HealthOverride = { rule: { late: 4, stale: 7 }, note: '日本连休常连停 3 个工作日' };
 
 // 键限定为注册表里 /api/regime 的序列键:拼错编译期就报
+// AI 买方合计 ROIC / WACC:点落在日历季末(不是季初),五家财报季末后 3~6 周到齐 → 正常时最新点最多落后约 130 天。
+// 默认季频门槛按季初算、要 220 天才报;最新季丢了(缓存层一直沿用上一份,图上标「沿用上次」)也得在 150 天内报出来
+const BUYER_QUARTERLY: HealthOverride = {
+  rule: { late: 150, stale: 200 },
+  note: '点在季末;最新季丢失时图上标「沿用上次」',
+};
+
 const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
+  buyerRoic: BUYER_QUARTERLY,
+  buyerRoicMarginal: BUYER_QUARTERLY,
+  buyerNopatMargin: BUYER_QUARTERLY,
+  buyerTurnover: BUYER_QUARTERLY,
+  buyerWacc: BUYER_QUARTERLY,
   fedTargetUpper: { flatOk: true },
   fedTargetLower: { flatOk: true },
   iorb: { flatOk: true },
