@@ -31,6 +31,10 @@ export type RegimeCached = {
   hyOasLive?: Point[];
   /** 产业监控的市场定价腿(SLV / GLD / SMH 收盘):监控本身每次请求现算(要读库),这几条现拉的随缓存存着。旧快照里没有 */
   monitorPrices?: Record<string, Point[]>;
+  /** 产业监控:ticker → 期末 → 首次定期申报日(SEC submissions 现拉) */
+  firstFiled?: Record<string, Record<string, string>>;
+  /** 产业监控:五家 ROIC 合计行(TTM NOPAT、期末 IC,美元),来自现拉的 SEC companyfacts */
+  buyerRows?: import('../analytics/buyerRoic').RoicRow[];
 };
 
 /**
@@ -185,3 +189,35 @@ export const SEC_BUYER_SERIES: readonly SeriesKey[] = [
   'buyerTurnover',
   'buyerWacc',
 ];
+
+/** 产业监控的三样辅助输入(随缓存存着,monitorRead 每次请求用) */
+export type MonitorAux = Pick<RegimeCached, 'monitorPrices' | 'firstFiled' | 'buyerRows'>;
+
+/**
+ * 这次没拉到的辅助输入沿用上一份(fillFromPrev 只补 body.series,这三样另补),并报出沿用了哪几样 —— 调用方据此把
+ * 产业监控的序列标「沿用上次」(图上与数据健康页都看得到)。各自的期限由数据本身兜住,不在这里设:
+ *  · 价格腿:读数按交易日沿用最多 5 个工作日(shared/calc/industryMonitor 的 marketAt),再旧就当缺数;
+ *  · 首次申报日:旧表里没有的新期末按「期末 + 45 天」(analytics/monitorInputs),即沿用到下一次申报为止;
+ *  · ROIC 合计行:只覆盖到它最后那季,新申报的季度在旧表里没有 → 那季回报项缺数,同样沿用到下一次申报为止。
+ */
+export function carryMonitorAux(
+  fresh: MonitorAux,
+  prev: RegimeCached | undefined,
+): { aux: MonitorAux; carried: (keyof MonitorAux)[] } {
+  const keys: (keyof MonitorAux)[] = ['monitorPrices', 'firstFiled', 'buyerRows'];
+  const carried = keys.filter((k) => fresh[k] === undefined && prev?.[k] !== undefined);
+  const aux = Object.fromEntries(keys.map((k) => [k, fresh[k] ?? prev?.[k]])) as MonitorAux;
+  return { aux, carried };
+}
+
+/** 产业监控用到的现拉序列:任一沿用上次,综合分也跟着标 */
+const MONITOR_LIVE_INPUTS = ['buyerWacc', 'buyerRoic', 'buyerRoicMarginal', 'lmeCopper3m'];
+
+/**
+ * 「沿用上次」名单里出现产业监控的现拉输入(WACC / ROIC / LME 铜)→ 补上 imScore / imCoverage。
+ * 价格腿、首次申报日、ROIC 合计行在 fetchFresh 里另标;这里接住 fillFromPrev 补回的铜、软标的 WACC 这类。
+ */
+export function withMonitorFallback(fallback: string[]): string[] {
+  if (!MONITOR_LIVE_INPUTS.some((k) => fallback.includes(k))) return fallback;
+  return [...fallback, ...['imScore', 'imCoverage'].filter((k) => !fallback.includes(k))];
+}

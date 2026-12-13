@@ -79,14 +79,20 @@ import {
   resolveCape,
   shouldCache,
   SEC_BUYER_SERIES,
+  carryMonitorAux,
+  withMonitorFallback,
 } from './regimePolicy';
-import { toOhlc, readDbBacked, readSecSeries, readCdsBp, readCloudRevYoy, readQuarterGm } from './regimeDb';
 import {
-  buildInputs,
-  monitorHistory,
-  MONITOR_SERIES,
-  type SeriesMap as MonitorMap,
-} from '../../shared/calc/industryMonitor';
+  toOhlc,
+  readDbBacked,
+  readSecSeries,
+  readCdsBp,
+  readCloudRevYoy,
+  readQuarterGm,
+  readMonitorFunding,
+} from './regimeDb';
+import { monitorHistory, monitorSnapshot, type MonitorInputs, type Snapshot } from '../../shared/calc/industryMonitor';
+import { assembleFund, assembleMembers, withAvailable } from '../analytics/monitorInputs';
 import {
   btcRealizedLoss,
   btcSthSopr,
@@ -94,6 +100,7 @@ import {
   btcValuation,
   buyerFundamentals,
   damodaranErp,
+  firstFiled,
   cboeStart,
   closedBars,
   spotBars,
@@ -101,7 +108,10 @@ import {
   volIndex,
 } from '../live/market';
 import { rollingSharpe } from '../analytics/sharpe';
-import { aggregateRoic, aggregateWacc, BUYER_TICKERS } from '../analytics/buyerRoic';
+import { aggregateRoic, aggregateRows, aggregateWacc, BUYER_TICKERS } from '../analytics/buyerRoic';
+
+// 产业监控:四家巨头 CDS 均值用哪四家(AI CDS 那组的显示名)
+const BIG_CDS_NAMES = ['Microsoft', 'Alphabet', 'Amazon', 'Meta'] as const;
 import type { OhlcBar } from './regimeKeys';
 import { quarterEndIso } from '../fetchers/quarter';
 
@@ -158,40 +168,58 @@ function stampedeRead(
 }
 
 /**
- * 产业监控(看板 AI › 产业 首块):逐日综合分、满分覆盖、三档阶段色带,外加卡片要的单季毛利率与云收入同比。
- * 照 stampedeRead:CDS / 财报是 job 写库的,跟着库读每次现算,不进 6h 缓存 —— 历史图最后一点才与页头(每次现读)一致。
- * live = 缓存里的现拉序列(买方 ROIC / WACC、LME 铜);sec = 本次读库的基本面;prices = 缓存里的 SLV / GLD / SMH。
+ * 产业监控 v4(看板 AI › 产业 首块,算法见 shared/calc/industryMonitor):整份快照(页头 / 卡片 / 逐季回放)+ 历史序列。
+ * 照 stampedeRead:CDS / 财报是 job 写库的,跟着库读每次现算,不进 6h 缓存 —— 历史图最后一点与页头同一份输入、同一次计算。
+ * cache = 缓存里的现拉部分(ROIC 合计行、WACC、LME 铜、SLV / GLD / SMH、首次申报日);sec = 本次读库的基本面。
  */
 function monitorRead(
   db: Database,
-  live: Record<string, Point[]>,
+  cache: RegimeCached,
   sec: Record<string, Point[]>,
-  prices: Record<string, Point[]> | undefined,
-): { series: Record<string, Point[]>; unavailable: string[] } {
-  const cdsNames = MONITOR_SERIES.filter((k) => k.startsWith('cds:')).map((k) => k.slice(4));
-  const extra: Record<string, Point[]> = {
-    imGmQNvda: readQuarterGm(db, 'NVDA'),
-    imGmQMu: readQuarterGm(db, 'MU'),
+): { series: Record<string, Point[]>; unavailable: string[]; snapshot?: Snapshot } {
+  const live = cache.body.series;
+  const first = cache.firstFiled ?? {};
+  const funding = Object.fromEntries(BUYER_TICKERS.map((t) => [t, readMonitorFunding(db, t)]));
+  const cds = readCdsBp(db, ['Oracle', ...BIG_CDS_NAMES]);
+  const prices = cache.monitorPrices ?? {};
+  const gm = { NVDA: readQuarterGm(db, 'NVDA'), MU: readQuarterGm(db, 'MU') };
+  const inputs: MonitorInputs = {
+    fund: assembleFund(funding, cache.buyerRows ?? [], live.buyerWacc ?? [], first),
+    members: assembleMembers(funding),
+    nvdaGm: withAvailable(gm.NVDA, 'NVDA', first),
+    nvdaRev: withAvailable(sec['fund:NVDA:revGrowth'] ?? [], 'NVDA', first),
+    muGm: withAvailable(gm.MU, 'MU', first),
+    muRev: withAvailable(sec['fund:MU:revGrowth'] ?? [], 'MU', first),
+    orclCds: cds['cds:Oracle'] ?? [],
+    bigCds: BIG_CDS_NAMES.map((n) => cds[`cds:${n}`] ?? []),
+    copper: live.lmeCopper3m ?? [],
+    silverGold: joinRatio(prices.SLV ?? [], prices.GLD ?? []),
+    smh: prices.SMH ?? [],
+  };
+  const h = monitorHistory(inputs);
+  const all: Record<string, Point[]> = {
+    imGmQNvda: gm.NVDA,
+    imGmQMu: gm.MU,
     imCloudYoyAmzn: readCloudRevYoy(db, 'AMZN'),
     imCloudYoyGoogl: readCloudRevYoy(db, 'GOOGL'),
-    // 现拉的价格腿也发出去:页头按这三条算市场定价,和历史图同一份(不另走 /api/yahoo,那边缓存时刻不同)
-    imSlv: prices?.SLV ?? [],
-    imGld: prices?.GLD ?? [],
-    imSmh: prices?.SMH ?? [],
-  };
-  const input: MonitorMap = { ...live, ...sec, ...extra, ...readCdsBp(db, cdsNames) };
-  const h = monitorHistory(buildInputs(input));
-  const all: Record<string, Point[]> = {
-    ...extra,
     imScore: h.score,
     imCoverage: h.coverage,
-    imStageGreen: h.stage.green,
-    imStageYellow: h.stage.yellow,
-    imStageRed: h.stage.red,
+    imStageGreen: h.color.green,
+    imStageYellow: h.color.yellow,
+    imStageOrange: h.color.orange,
+    imStageRed: h.color.red,
+    imStageSwitch: h.switches,
   };
-  const series = Object.fromEntries(Object.entries(all).filter(([, rows]) => rows.length));
+  // 阶段切换竖线合法地可以为空(还没切换过)
+  const series = Object.fromEntries(Object.entries(all).filter(([k, rows]) => rows.length || k === 'imStageSwitch'));
 
-  return { series, unavailable: Object.keys(all).filter((k) => !series[k]) };
+  return { series, unavailable: Object.keys(all).filter((k) => !series[k]), snapshot: monitorSnapshot(inputs) };
+}
+
+/** 同日相除(银 ÷ 金) */
+function joinRatio(a: Point[], b: Point[]): Point[] {
+  const m = new Map(b.map((p) => [p.date, p.value]));
+  return a.flatMap((p) => (m.has(p.date) ? [{ date: p.date, value: p.value / m.get(p.date)! }] : []));
 }
 
 /**
@@ -208,14 +236,11 @@ export const regimeRoute = new Hono().get('/', async (c) => {
   try {
     const sec = readSecSeries(db);
     const job = readDbBacked(db, cache.moveLive, cache.sofrLive, cache.hyOasLive ?? []);
+    const monitor = monitorRead(db, cache, sec.series);
     return c.json({
       ...cache.body,
-      ...mergeDbRead(cache.body, [
-        sec,
-        job,
-        stampedeRead(cache.body.series, job.series),
-        monitorRead(db, cache.body.series, sec.series, cache.monitorPrices),
-      ]),
+      ...mergeDbRead(cache.body, [sec, job, stampedeRead(cache.body.series, job.series), monitor]),
+      industryMonitor: monitor.snapshot,
       refreshing,
       partial,
     });
@@ -435,7 +460,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const timeLimit = <T>(p: Promise<T>, ms: number): Promise<T> =>
     Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(`超过 ${ms / 1000} 秒`)), ms))]);
   const buyerSetP = secUa
-    ? timeLimit(trackSoft([...SEC_BUYER_SERIES], buyerFundamentals()), 30_000).catch(warnNull('SEC 买方五家'))
+    ? // 沿用上一份时产业监控(用它的 ROIC 合计行)也标「沿用上次」
+      timeLimit(trackSoft([...SEC_BUYER_SERIES, 'imScore', 'imCoverage'], buyerFundamentals()), 30_000).catch(
+        warnNull('SEC 买方五家'),
+      )
     : Promise.resolve(null);
   // ERP 本身是普通序列(沿用上次照常挡缓存);它带出的 WACC 只软标
   const erpP = damodaranErp()
@@ -461,6 +489,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     : Promise.resolve(null);
   // 产业监控的市场定价腿(SLV / GLD / SMH 收盘,同 GLD / SMH 图的口径);沿用上次只软标(见 trackSoft)
   const IM_KEYS: SeriesKey[] = ['imScore', 'imCoverage'];
+  // 产业监控的季频生效日:七家公司各期首次定期申报日(五家买方 + NVDA / MU)
+  const firstFiledP = secUa
+    ? trackSoft(IM_KEYS, firstFiled([...BUYER_TICKERS, 'NVDA', 'MU'])).catch(warnNull('SEC 申报清单'))
+    : Promise.resolve(null);
   const monitorPricesP = Promise.all(
     ['SLV', 'GLD', 'SMH'].map((t) =>
       trackSoft(IM_KEYS, spotBars(t)).then((bars) => [t, bars.map((b) => ({ date: b.date, value: b.close }))] as const),
@@ -1270,7 +1302,16 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     db.close();
   }
   // 产业监控本身每次请求现算(见 monitorRead),这里只把现拉的价格腿随缓存存下
-  const monitorPrices = (await monitorPricesP) ?? undefined;
+  // 没拉到的沿用上一份(各自期限见 carryMonitorAux),沿用了就把产业监控标「沿用上次」
+  const monitorAux = carryMonitorAux(
+    {
+      monitorPrices: (await monitorPricesP) ?? undefined,
+      firstFiled: (await firstFiledP) ?? undefined,
+      buyerRows: buyerSet ? aggregateRows(buyerSet) : undefined,
+    },
+    prev,
+  );
+  if (monitorAux.carried.length) softStale.push(...IM_KEYS);
 
   // 踩踏监控:阶段三的 0/1 标记(历史图的红底;阶段一 / 二 / 四不画,叠在一起看着像六七个阶段)、断崖亮灯日。
   // 输入全是现拉的 CBOE 序列,随缓存一起算;升级要读库里的认沽认购比,每次请求现算(见 stampedeRead)
@@ -1305,10 +1346,21 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     ...ecyFallback,
     ...capeFallback,
   ];
-  const body = extraFallback.length ? { ...filled, fallback: [...(filled.fallback ?? []), ...extraFallback] } : filled;
+  // 产业监控用到的现拉序列(WACC / ROIC / LME 铜)任一沿用上次 → 综合分也标「沿用上次」(见 withMonitorFallback)
+  const fallback = withMonitorFallback([...(filled.fallback ?? []), ...extraFallback]);
+  const body = fallback.length ? { ...filled, fallback } : filled;
 
   // 全部源都打(按耗时降序),一行:定位慢源要看到每一个,不只最慢几个。
   const bySlowest = timings.sort((a, b) => b[1] - a[1]).map(([name, ms]) => `${name} ${(ms / 1000).toFixed(1)}s`);
   console.log(`[regime] 现拉 ${((performance.now() - t0) / 1000).toFixed(1)}s;各源耗时:${bySlowest.join(', ')}`);
-  return { value: { body, moveLive: raw.move ?? [], sofrLive, hyOasLive: raw.hyOas ?? [], monitorPrices }, complete };
+  return {
+    value: {
+      body,
+      moveLive: raw.move ?? [],
+      sofrLive,
+      hyOasLive: raw.hyOas ?? [],
+      ...monitorAux.aux,
+    },
+    complete,
+  };
 }

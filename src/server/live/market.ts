@@ -325,6 +325,36 @@ export async function buyerFundamentals(): Promise<Live<BuyerSet>> {
   return live(await cached('sec-buyers', load, series, {}, { ttl: SLOW_TTL_MS, strictTail: true }));
 }
 
+/**
+ * 几家公司的定期申报清单(10-Q / 10-K / 20-F / 6-K,含修订件)→ 每个期末**首次**申报日。
+ * 产业监控的季频生效日用它(不能用 companyfacts 事实行上的 filed:那是最新一次含该期比较数据的申报)。半天拉一次
+ */
+export async function firstFiled(tickers: readonly string[]): Promise<Live<Record<string, Record<string, string>>>> {
+  const cos = SEC_COMPANIES.filter((c) => tickers.includes(c.ticker) && c.cik);
+  const load = async () => {
+    const sec = createSecFetcher();
+    const pairs = await Promise.all(
+      cos.map(async (c) => {
+        const filings = await sec.periodicFilings(c.cik!);
+        const first = filings.reduce<Record<string, string>>((m, f) => {
+          if (!m[f.periodEnd] || f.filed < m[f.periodEnd]) m[f.periodEnd] = f.filed;
+          return m;
+        }, {});
+        return [c.ticker, first] as const;
+      }),
+    );
+    return Object.fromEntries(pairs);
+  };
+  // 截短判据:各家的期末清单(按期末排序当成「日期」比)
+  const series = (v: Record<string, Record<string, string>>) =>
+    Object.values(v).map((m) =>
+      Object.keys(m)
+        .toSorted()
+        .map((date) => ({ date })),
+    );
+  return live(await cached(`sec-filings-${tickers.join('-')}`, load, series, {}, { ttl: SLOW_TTL_MS }));
+}
+
 /** Damodaran 月度隐含 ERP(%,月初一点,2016 起)。 */
 export async function damodaranErp(): Promise<Live<Point[]>> {
   return live(await cached('damodaran-erp', fetchDamodaranErp, one<Point>, {}, { ttl: SLOW_TTL_MS }));

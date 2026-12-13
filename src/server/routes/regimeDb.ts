@@ -15,6 +15,8 @@ import {
   BUYER_SHR_RET_SERIES,
   BUYER_DEBT_FIN_SERIES,
   BUYER_SBC_SERIES,
+  deriveFinancing,
+  deriveSeries,
   seriesId as secSeriesId,
   trailingContiguous,
 } from '../analytics/secFundamentals';
@@ -255,4 +257,28 @@ export function readQuarterGm(db: Database, ticker: string): Point[] {
       ? [{ date: r.periodEnd, value: (1 - c / r.value) * 100 }]
       : [];
   });
+}
+
+/**
+ * 产业监控的资金项:某家公司按日历季度(fiscal_q)的 TTM capex / OCF / 净债务融资(百万美元)与财季期末,
+ * 同 FCF 合计线的派生口径(analytics/secFundamentals 的 deriveSeries / deriveFinancing)。
+ */
+export function readMonitorFunding(
+  db: Database,
+  ticker: string,
+): { q: string; periodEnd: string; capex?: number; ocf?: number; debtFin?: number }[] {
+  const rows = getSecFundamentals(db, ticker);
+  const s = deriveSeries(rows);
+  const f = deriveFinancing(rows);
+  const byQ = (pts: { fiscalQ: string; value: number }[]) => new Map(pts.map((p) => [p.fiscalQ, p.value]));
+  const [capex, ocf, debt] = [byQ(s.capexTtm), byQ(s.ocfTtm), byQ(f.debtFinancingTtm)];
+  const ends = new Map([...s.capexTtm, ...s.ocfTtm].map((p) => [p.fiscalQ, p.date]));
+
+  return [...ends.keys()].toSorted().map((q) => ({
+    q,
+    periodEnd: ends.get(q)!,
+    capex: capex.get(q),
+    ocf: ocf.get(q),
+    debtFin: debt.get(q),
+  }));
 }

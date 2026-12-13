@@ -55,6 +55,8 @@ import {
   EIA_SERIES,
   ESTAT_SERIES,
   fillFromPrev,
+  carryMonitorAux,
+  withMonitorFallback,
   mergeDbRead,
   resolveSofr,
   resolveJgbVix,
@@ -229,4 +231,37 @@ describe('resolveCape', () => {
     expect(resolveCape({ shillerdata: [], multpl: [], yale }, [])).toEqual({ points: yale, stale: true });
     expect(resolveCape({ shillerdata: [], multpl: [], yale: [] }, undefined)).toEqual({ points: null, stale: false });
   });
+});
+
+test('carryMonitorAux:产业监控的三样辅助输入没拉到就沿用上一份,并报出沿用了哪几样;拉到了用新的', () => {
+  const prev = {
+    body: { series: {}, unavailable: [] },
+    moveLive: [],
+    sofrLive: [],
+    monitorPrices: { SMH: [{ date: '2026-12-10', value: 300 }] },
+    firstFiled: { MSFT: { '2026-09-30': '2026-10-28' } },
+    buyerRows: [{ q: '2026Q3', date: '2026-09-30', nopat: 1, rev: 2, ic: 3 }],
+  };
+  const fresh = {
+    monitorPrices: { SMH: [{ date: '2026-12-11', value: 301 }] },
+    firstFiled: undefined,
+    buyerRows: undefined,
+  };
+  const { aux, carried } = carryMonitorAux(fresh, prev);
+
+  expect(aux.monitorPrices).toBe(fresh.monitorPrices);
+  expect(aux.firstFiled).toBe(prev.firstFiled);
+  expect(aux.buyerRows).toBe(prev.buyerRows);
+  expect(carried).toEqual(['firstFiled', 'buyerRows']);
+  // 上一份也没有(冷启动 / 没配 SEC UA)→ 照旧没有,不算沿用
+  expect(carryMonitorAux({}, undefined).carried).toEqual([]);
+});
+
+test('withMonitorFallback:铜拉取失败(fillFromPrev 补回、标 lmeCopper3m)→ 综合分 imScore / imCoverage 都标「沿用上次」', () => {
+  const out = withMonitorFallback(['lmeCopper3m']);
+  expect(out).toContain('imScore');
+  expect(out).toContain('imCoverage');
+  // WACC 软标同理;已标过的不重复;不相关的源沿用不连带综合分
+  expect(withMonitorFallback(['buyerWacc', 'imScore'])).toEqual(['buyerWacc', 'imScore', 'imCoverage']);
+  expect(withMonitorFallback(['vix'])).toEqual(['vix']);
 });

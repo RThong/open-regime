@@ -256,8 +256,11 @@ function perQuarter(set: BuyerSet): { q: string; firms: Record<string, CompanyQ>
 export type RoicSeries = { roic: Point[]; marginal: Point[]; margin: Point[]; turnover: Point[] };
 
 /** 合计 ROIC / 边际 ROIC / 税后经营利润率 / 资本周转率(都是 %) */
-export function aggregateRoic(set: BuyerSet): RoicSeries {
-  const sums = perQuarter(set).map(({ q, firms }) => {
+/** 五家合计的原始行:TTM NOPAT / 营收、期末投入资本(美元),产业监控的回报风险要用增量,不能只拿百分比 */
+export type RoicRow = { q: string; date: string; nopat: number; rev: number; ic: number };
+
+export function aggregateRows(set: BuyerSet): RoicRow[] {
+  return perQuarter(set).map(({ q, firms }) => {
     const cs = Object.values(firms);
     return {
       q,
@@ -267,6 +270,10 @@ export function aggregateRoic(set: BuyerSet): RoicSeries {
       ic: cs.reduce((s, c) => s + c.eq + c.debt, 0),
     };
   });
+}
+
+export function aggregateRoic(set: BuyerSet): RoicSeries {
+  const sums = aggregateRows(set);
   const byQ = new Map(sums.map((s) => [s.q, s]));
   const pct = (f: (s: (typeof sums)[number]) => number | undefined) =>
     sums.flatMap((s) => {

@@ -4,11 +4,14 @@ import useSWR from 'swr';
 import { useServerRefresh } from '../../hooks/useServerRefresh';
 import type { Bar } from '../../chart/core';
 import type { ChartDoc } from '../chartDoc/chartDoc';
+import type { Snapshot } from '../../../shared/calc/industryMonitor';
 import { getJson, SWR_OPTS } from '../../lib/http';
 
 export type RegimePoint = { date: string; value: number };
 export type RegimeData = {
   series: Record<string, RegimePoint[]>;
+  /** 产业监控 v4 的整份快照(服务端每次请求现算,见 routes/regime 的 monitorRead) */
+  industryMonitor?: Snapshot;
   unavailable: string[];
   /** 本次现拉失败、服务端用上一份成功数据顶上的序列(面板标「沿用上次」)。 */
   fallback?: string[];
