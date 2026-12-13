@@ -1,7 +1,6 @@
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 
-/** group 省略 = 不分组(和以前一样一条排开)。同一 group 的 tab 必须相邻,顺序即渲染顺序。 */
-type Tab = { id: string; label: string; group?: string };
+type Tab = { id: string; label: string };
 
 type Props = {
   tabs: Tab[];
@@ -9,16 +8,6 @@ type Props = {
   onChange: (id: string) => void;
   vertical?: boolean;
 };
-
-/** 按 group 切成连续的块。**不重排**:分组只是在原顺序上插分隔,顺序由调用方决定。 */
-function chunkByGroup(tabs: Tab[]): Array<{ group?: string; items: Tab[] }> {
-  return tabs.reduce<Array<{ group?: string; items: Tab[] }>>((acc, t) => {
-    const last = acc.at(-1);
-    if (last && last.group === t.group) last.items.push(t);
-    else acc.push({ group: t.group, items: [t] });
-    return acc;
-  }, []);
-}
 
 // 激活 / 悬停样式。shadcn tabs 默认是灰底胶囊,这里改回原来的「激活 neutral-700 底」样式。
 // 激活阴影写在 group-data-[variant=default]/tabs-list:data-active: 变体下,要用同一个变体前缀才盖得掉
@@ -45,20 +34,10 @@ export function TabBar({ tabs, active, onChange, vertical }: Props) {
     );
   }
 
-  // 横排:每组一块,块之间留大间距 + 竖线。组名小而暗 —— 它是分区标签,不是可点的 tab。
-  // 组间距用 gap-8 而不是 justify-between:标的数不均时(云厂商 5 个、备查 1 个)平均分布
-  // 会把小组推到很远,反而看不出「这几个是一伙的」。
   return (
     <Tabs value={active} onValueChange={(v) => onChange(String(v))} className="border-b border-neutral-800 px-6 py-2">
-      <TabsList className="flex w-full flex-wrap justify-start gap-x-8 gap-y-1 rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
-        {chunkByGroup(tabs).map((chunk, i) => (
-          <div key={chunk.group ?? `g${i}`} className="flex items-center gap-1">
-            {chunk.group && (
-              <span className="mr-1 select-none whitespace-nowrap text-xs text-neutral-600">{chunk.group}</span>
-            )}
-            {chunk.items.map(trigger)}
-          </div>
-        ))}
+      <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+        {tabs.map(trigger)}
       </TabsList>
     </Tabs>
   );

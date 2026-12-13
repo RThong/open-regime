@@ -77,7 +77,6 @@ describe('固定面板的 ChartDoc', () => {
     ['realHistory', ['5Y', '10Y', '30Y'], [['real30y', 'real10y']]],
     ['beiHistory', ['5Y', '10Y', '30Y'], [['bei10y', 'bei5y']]],
     ['jgbHistory', ['2Y', '10Y'], []],
-    ['aiCds', ['Oracle', 'Nvidia', 'Intel', 'CoreWeave', 'SoftBank (JPY)'], []],
   ] as const)('%s:默认显示的期限、差值格的两条腿与 0 基线', (dim, shown, spreads) => {
     const [tenors, ...rest] = REGIME_DOCS[dim].panes;
     expect(tenors.layers.filter((l) => !l.hidden).map((l) => l.title)).toEqual([...shown]);
@@ -88,11 +87,10 @@ describe('固定面板的 ChartDoc', () => {
     expect(spreadLayers.every((l) => l.render?.kind === 'line' && l.render.baseline === 0)).toBe(true);
   });
 
-  test('期限走势:美债那页挂 BTC 蜡烛(对数轴);AI CDS 纵轴含 0,利率各页不钉 0', () => {
+  test('期限走势:美债那页挂 BTC 蜡烛(对数轴);利率各页不钉 0', () => {
     const spot = REGIME_DOCS.ustHistory.panes.at(-1)!;
     expect(spot.layers[0]).toMatchObject({ series: 'btc', render: { kind: 'candle' } });
     expect(spot.scales[0].log).toBe(true);
-    expect(REGIME_DOCS.aiCds.panes[0].scales[0].expandVisibleTo).toEqual([0, 0]);
     expect(REGIME_DOCS.ustHistory.panes[0].scales[0].expandVisibleTo).toBeUndefined();
   });
 

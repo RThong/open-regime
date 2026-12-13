@@ -3,7 +3,7 @@ import { adLine, preferLive, rollingMean, type Point } from '../analytics/regime
 import { OIS_INPUT_TENORS, hikesByTenor } from '../../shared/calc/policyPath';
 import type { SeriesKey } from '../../shared/regimeSeries';
 import { nearMinusFar } from '../analytics/termStructure';
-import { getMarketSeries, getSecLag } from '../storage/repository';
+import { getMarketSeries } from '../storage/repository';
 import { cdsPriceToSpreadBp } from '../analytics/rateCurves';
 import {
   BUYER_FCF_SERIES,
@@ -30,8 +30,6 @@ import {
   kindsOf,
   trimsGaps,
   type FundKind,
-  type FundTrim,
-  type SecLag,
 } from '../../shared/aiChain';
 import { type OhlcBar, JOB_WRITTEN_SERIES, OIS_HIKE_HORIZONS, PUT_CALL_MAS } from './regimeKeys';
 
@@ -172,8 +170,6 @@ function oisParByDate(db: Database): Map<string, Record<string, number>> {
 export function readSecSeries(db: Database): {
   series: Record<string, Point[]>;
   unavailable: string[];
-  lag: SecLag[];
-  trims: FundTrim[];
 } {
   const defs = [
     ...ACTIVE_TICKERS.flatMap((ticker) =>
@@ -198,26 +194,14 @@ export function readSecSeries(db: Database): {
 
   const read = defs.map(({ out, id, trim }) => {
     const raw = getMarketSeries(db, id);
-    return { out, raw, rows: trim ? trailingContiguous(raw) : raw };
+    return { out, rows: trim ? trailingContiguous(raw) : raw };
   });
-
-  // 裁掉了多少必须回报:裁本身是对的,**静默才是问题** —— 用户只看到一条短线,
-  // 分不清是「这家上市晚」还是「中间缺了几季、TTM 整段作废」(见 FundTrim)。
-  // trailingContiguous 保留的是尾段,所以被裁掉的是前 dropped 个点。
-  const trims: FundTrim[] = read
-    .filter(({ raw, rows }) => raw.length > rows.length)
-    .map(({ out, raw, rows }) => {
-      const dropped = raw.length - rows.length;
-      return { key: out, dropped, gapFrom: raw[dropped - 1]!.date, gapTo: rows[0]!.date };
-    });
 
   const series: Record<string, Point[]> = Object.fromEntries(
     read.filter(({ rows }) => rows.length).map(({ out, rows }) => [out, rows]),
   );
   const unavailable = read.filter(({ rows }) => !rows.length).map(({ out }) => out);
 
-  // 只保留启用名单里的:名单外的公司(曾启用过、水位还留在库里)不该在面板上冒出来。
-  const lag = getSecLag(db).filter((l) => ACTIVE_TICKERS.includes(l.ticker));
-
-  return { series, unavailable, lag, trims };
+  // 被断档裁掉的点不再回报(前端 SEC 提示已撤,2026-12):看板图的说明里写着各格已知的裁剪
+  return { series, unavailable };
 }

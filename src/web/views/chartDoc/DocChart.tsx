@@ -23,17 +23,13 @@ const FIT = { from: '2018-01-01' };
 type Props = {
   doc: ChartDoc;
   interval: Interval;
-  /** 调用方另给的警告(如基本面的 SEC 滞后 / 断档裁剪),与取数状态并列 */
-  notes?: string[];
-  /** 调用方另给的说明(中性,如「截至 … 申报」) */
-  caption?: string;
   /** 初始窗口:缺省从 2018 起;期权页给 'common'(25Δ 是快照、今年才攒,从 2018 起它只剩右边一小条) */
   fit?: 'common' | { from: string };
   /** 图在可滚动的列表里(看板):滚轮滚页面,⌘ + 滚轮 / 捏合才缩放图 */
   pageScroll?: boolean;
 };
 
-export function DocChart({ doc: builtin, interval, notes = [], caption, fit = FIT, pageScroll = false }: Props) {
+export function DocChart({ doc: builtin, interval, fit = FIT, pageScroll = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState(builtin);
 
@@ -69,7 +65,6 @@ export function DocChart({ doc: builtin, interval, notes = [], caption, fit = FI
     error ? `取数失败:${error.message}` : undefined,
     missingNames.length ? `暂不可用: ${missingNames.join(', ')}` : undefined,
     staleNames.length ? `源暂时拉不到,沿用上次数据: ${staleNames.join(', ')}` : undefined,
-    ...notes,
   ].filter((s) => s !== undefined);
 
   return (
@@ -102,12 +97,9 @@ export function DocChart({ doc: builtin, interval, notes = [], caption, fit = FI
           </span>
         </div>
       )}
-      {(status.length > 0 || caption) && (
+      {status.length > 0 && (
         <div className="pointer-events-none absolute right-16 top-1 z-10 flex flex-col items-end gap-0.5 text-xs">
-          {caption && <span className="rounded bg-neutral-950/80 px-2 py-0.5 text-neutral-400">{caption}</span>}
-          {status.length > 0 && (
-            <span className="rounded bg-neutral-950/80 px-2 py-0.5 text-amber-400">{status.join(' · ')}</span>
-          )}
+          <span className="rounded bg-neutral-950/80 px-2 py-0.5 text-amber-400">{status.join(' · ')}</span>
         </div>
       )}
     </div>

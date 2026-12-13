@@ -1,6 +1,6 @@
 import type { Point } from '../analytics/regime';
 import type { SeriesKey } from '../../shared/regimeSeries';
-import { FUND_KEY_PREFIX, type FundTrim, type SecFiled, type SecLag } from '../../shared/aiChain';
+import { FUND_KEY_PREFIX } from '../../shared/aiChain';
 import { type OhlcBar, OIS_HIKE_HORIZONS, DB_BACKED_KEYS } from './regimeKeys';
 
 // /api/regime 的缓存策略:什么情况下这一份结果算「完整」可以缓存、缺的序列拿上一份顶上、库读与现拉怎么合并。
@@ -10,9 +10,6 @@ export type RegimeBody = {
   series: Record<string, Point[]>;
   unavailable: string[];
   ohlc?: Record<string, OhlcBar[]>;
-  secLag?: SecLag[];
-  secTrim?: FundTrim[];
-  secFiled?: Record<string, SecFiled>;
   /** 本次现拉失败、沿用上一份成功数据顶上的序列(见 fillFromPrev)。 */
   fallback?: string[];
   /** 服务端缓存已过期、正在后台刷新:前端据此过几秒再取一次。 */

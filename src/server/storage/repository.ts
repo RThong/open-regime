@@ -1,6 +1,5 @@
 import type { Database } from 'bun:sqlite';
 import type { JobStatus } from '../../shared/types';
-import type { SecFiled, SecLag } from '../../shared/aiChain';
 
 // bun:sqlite 的具名参数值域(标量,非递归),与其 SQLQueryBindings 的 Record 分支一致。
 type NamedParams = Record<string, string | bigint | NodeJS.TypedArray | number | boolean | null>;
@@ -387,7 +386,7 @@ export function putSecWatermark(db: Database, ticker: string, remoteFiled: strin
 /**
  * 「这一份申报我们已经处理完了」。**不等于「它带来了行」** —— 不带财务 XBRL 的修订件
  * (只补 Part III 的 10-K/A)一行都不落,但它确实处理完了,不该让 job 天天重拉。
- * skip 判据读它;`remote_filed` 仍无条件记,面板的滞后徽标不受影响(见 schema.sql)。
+ * skip 判据读它;`remote_filed` 仍无条件记、仅留作排查(见 schema.sql)。
  */
 export function putSecProcessedFiled(db: Database, ticker: string, filed: string): void {
   db.run(
@@ -401,61 +400,6 @@ export function getSecProcessedFiled(db: Database, ticker: string): string | nul
     d: string | null;
   } | null;
   return row?.d ?? null;
-}
-
-/**
- * 远端已有更新申报、但我们库里还没有那一期的公司。用 filed 比而非 period_end 比 ——
- * 各家财年季末天然错开,期末日期差不构成判据(见 schema.sql 的 sec_watermark 注释)。
- * 只返回落后的那几家:没落后的不需要在面板上说什么。
- *
- * ⚠️ 本地水位是 `COALESCE(processed_filed, MAX(f.filed))`,**两个方向都要防**:
- *  · 只看 `MAX(f.filed)` → **不带财务 XBRL 的修订件**(只补 Part III 的 10-K/A)一行都不落,
- *    MAX(filed) 停在上一份 10-Q → 面板常挂一条假的「已申报、SEC 未提供」,要等下一份 10-Q 才消。
- *  · 取**两者较大** → `MAX(f.filed)` 会被**比较期**追平(一份 10-Q 同时贡献本季与去年同季,
- *    后者也带新 filed 落库),于是新一季真被挡住时滞后徽标反而不出,读图的人把三个月前的点
- *    当成最新读数 —— C6 要防的就是这个。
- * processed_filed 只在 job 判定「这份申报处理完了」时才写,故它在场时说了算;
- * 为 NULL(v5 之前的旧库)才回落到 MAX(filed)。**这里与 job 的 skip 判据必须同一套定义**。
- */
-export function getSecLag(db: Database): SecLag[] {
-  const rows = db
-    .query(`
-    SELECT w.ticker, w.remote_filed, MAX(f.period_end) AS latest_period_end,
-           COALESCE(w.processed_filed, MAX(f.filed), '') AS local_filed
-    FROM sec_watermark w LEFT JOIN sec_fundamentals f ON f.ticker = w.ticker
-    GROUP BY w.ticker
-    HAVING w.remote_filed > local_filed
-    ORDER BY w.ticker
-  `)
-    .all() as Array<{
-    ticker: string;
-    remote_filed: string;
-    local_filed: string | null;
-    latest_period_end: string | null;
-  }>;
-
-  return rows.map((r) => ({
-    ticker: r.ticker,
-    remoteFiled: r.remote_filed,
-    localFiled: r.local_filed || null, // COALESCE 的 '' 还原成「一行都没有」
-    latestPeriodEnd: r.latest_period_end,
-  }));
-}
-
-/**
- * 每家**最新一期**的期末与申报日,给面板标「这是哪天发的那季」。
- * 申报日取该期 MAX(filed):同一期各科目可能分两次到(TSM 财报稿先、合并报表后),以最后到的那次为准。
- */
-export function getSecLatestFiled(db: Database): Record<string, SecFiled> {
-  const rows = db
-    .query(`
-    SELECT ticker, period_end, MAX(filed) AS filed FROM sec_fundamentals f
-    WHERE period_end = (SELECT MAX(period_end) FROM sec_fundamentals WHERE ticker = f.ticker)
-    GROUP BY ticker
-  `)
-    .all() as Array<{ ticker: string; period_end: string; filed: string }>;
-
-  return Object.fromEntries(rows.map((r) => [r.ticker, { periodEnd: r.period_end, filed: r.filed }]));
 }
 
 export function getJobHealth(db: Database): JobStatus[] {

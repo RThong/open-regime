@@ -564,7 +564,7 @@ describe('advanced 判据:期末推进 vs 只重述旧期', () => {
   /**
    * 回归:判据曾用 MAX(filed),后来用 accn —— 两者**都会被比较期带偏**。一份 10-Q 在
    * companyfacts 里同时贡献本季与去年同季,后者也带着新的 filed/accn 落库,于是新一季即使
-   * 被期间长度或差分规则挡住,判据照样为真 → 兜底不跑、假绿灯、面板不标滞后。
+   * 被期间长度或差分规则挡住,判据照样为真 → 兜底不跑、假绿灯。
    */
   test('新申报只重述旧期、没带来新期末 → 必须报(不能算 advanced)', async () => {
     const db = freshDb();
@@ -629,7 +629,7 @@ describe('advanced 判据:期末推进 vs 只重述旧期', () => {
   /**
    * 回归:存在**不带财务 XBRL 的修订件**(只补 Part III / 重发附件的 10-K/A)。它一行都不落
    * 是合法形态,但 latestFiling 按 filed 最大会选中它 —— 若把「没贡献行」判成失败,就是
-   * 常驻黄灯 + 天天重拉几 MB companyfacts + 面板永久假滞后,要等下一份 10-Q 才自愈。
+   * 常驻黄灯 + 天天重拉几 MB companyfacts,要等下一份 10-Q 才自愈。
    */
   test('修订件不带财务 XBRL(一行都没贡献)→ 不报失败,且下一轮不再重拉', async () => {
     const db = freshDb();

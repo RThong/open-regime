@@ -11,7 +11,7 @@ import { ACTIVE_TICKERS, hasSource, type ChainSource } from '../../shared/aiChai
  *
  * 为什么要分派表而不是一个大函数:各源产出的东西根本不同 —— SEC 给四科目、能算 TTM 派生量;
  * TWSE 只给月营收。硬塞进一条流水线会让「哪一步适用于哪个源」变成一堆隐式条件。
- * 加源的动作固定成四步:ChainSource 加值 → SOURCE_KINDS 补格子 → 这里补一行 → 面板补 pane 构造。
+ * 加源的动作固定成三步:ChainSource 加值 → SOURCE_KINDS 补格子 → 这里补一行。
  *
  * 每个源**各记一条 job_run**(名字见下表),不是合成一条:
  * TWSE 挂了不该把 SEC 那条的状态灯也弄黄,反之亦然;而且两者的健康含义不同

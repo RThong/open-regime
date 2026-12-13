@@ -210,7 +210,7 @@ export function writeDerivedSecSeries(
   const buyers = derived.filter(([t]) => isAggregateMember(t));
 
   // ③ 买方 capex 口径**偏离声明**才报。不报「大家不一致」——AMZN 2017 后就没有纯 PP&E tag 可选,
-  // 那个不一致永远存在,报了就是永久黄灯(见 CAPEX_SCOPE_EXPECTED)。不可比本身写在面板文案里。
+  // 那个不一致永远存在,报了就是永久黄灯(见 CAPEX_SCOPE_EXPECTED)。不可比本身记在 docs/ai-chain-handoff.md(踩坑 3)。
   // 值得报的是换档:合计线的零轴位置随之变了,必须有人看一眼那家的报表原文。
   problems.push(
     ...loaded
@@ -422,8 +422,8 @@ export async function updateSecFundamentals(
       // 此后每一轮:不 skip → 拉几 MB → 期末已不再前进 → 判 failed。**永久红灯 + 每轮重拉**,
       // 要等下一份 10-Q(最长约三个月)。而文档里恰恰写着「想立刻验就 --force 单跑那一家」。
       const latest: LatestFiling | null = await sec.latestFiling(cikOf(ticker)!);
-      // 无条件记远端水位(不管后面拉不拉 companyfacts):面板要靠它区分「这家还没到财报期」
-      // 和「财报已交但 companyfacts 还没吃进」。放在 skip 判定之前,否则稳态下永远不更新。
+      // 无条件记远端水位(不管后面拉不拉 companyfacts),放在 skip 判定之前:
+      // putSecProcessedFiled 是 UPDATE,要靠这里先把 sec_watermark 那一行建出来;remote_filed 本身仅留作排查。
       if (latest) putSecWatermark(db, ticker, latest.filed);
 
       // 拿不到定期报告申报日 ≠ 正常跳过。大盘股必然有 10-Q/10-K,拿不到说明源出问题
@@ -513,7 +513,7 @@ export async function updateSecFundamentals(
       //  · rows.length 盖不住「拉到了但新那一期没解析出来」(库里已有历史时它恒 > 0)。
       //  · MAX(filed) 与 accn 都会被**比较期**带偏:一份 10-Q 在 companyfacts 里同时贡献本季
       //    与去年同季,后者也带着新的 filed/accn 落库 → 新一季即使被期间长度或差分规则挡住,
-      //    这两个判据照样为真 → 兜底不跑、假绿灯、面板不标滞后。期末推进才是「新一期」本身。
+      //    这两个判据照样为真 → 兜底不跑、假绿灯。期末推进才是「新一期」本身。
       //  · 例外是**修订件**(10-Q/A):它合法地只重述旧期、不带来新期末,期末判据对它不成立。
       //    而且**修订件可能压根不带财务 XBRL**(只补 Part III / 重发附件),那种一行都不落也
       //    完全正常 —— 所以修订件一律算已处理,只在贡献了行时才说得上「补到了什么」。

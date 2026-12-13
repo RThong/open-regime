@@ -1,4 +1,4 @@
-// AI 链名单。**前后端共用**:job 用它决定抓谁、走哪个源;面板用它派生「一家一个横 tab」。
+// AI 链名单。**前后端共用**:job 用它决定抓谁、走哪个源;图表编辑器按它注册 fund: 序列。
 //
 // side 决定这家进哪条判据,**不是分类标签而是口径**:
 //  · buyer(花钱建算力)= §6.14「capex 有没有吃穿现金流」的对象,只有这一侧进买方合计 FCF。
@@ -9,7 +9,7 @@ export type SecSide = 'buyer' | 'seller';
 
 /**
  * 数据源。**不是所有公司都能走 SEC companyfacts** —— 非美国发行人只报 20-F/6-K,
- * 拿不到季度 XBRL。所以名单里每家自带 sources,job / 路由 / 面板都按 source 查表分派。
+ * 拿不到季度 XBRL。所以名单里每家自带 sources,job / 路由都按 source 查表分派。
  *  · sec   = data.sec.gov companyfacts(季度四科目 → 毛利率/capex/FCF/单季 FCF)
  *  · sec6k = TSM 交给 EDGAR 的季度合并财报 6-K(`tsm-fs*`)。HTML 报表,不是 XBRL,
  *            但**能回填**(实测 13 份、2023Q1 起)且**含现金流**,所以四个科目全有。
@@ -17,7 +17,7 @@ export type SecSide = 'buyer' | 'seller';
  *  · dart  = 韩国金融监督院 DART 的季度全表(SK 海力士唯一可行源 —— 它的 SEC 侧零财务 XBRL、
  *            6-K 只有营收与营业利润,算不出毛利率与 FCF)。要免费 key,T+45,可回填到 2016
  * 加新源时:加一个 ChainSource 值 → SOURCE_KINDS 补它的格子 → SOURCE_NEEDS 声明它要哪个
- *          标识符 → job 的分派表补 updater → 面板的分派表补 pane 构造。全是查表。
+ *          标识符 → job 的分派表补 updater。全是查表。
  */
 export type ChainSource = 'sec' | 'sec6k' | 'twse' | 'dart';
 
@@ -34,56 +34,14 @@ export const SOURCE_NEEDS: Record<ChainSource, 'cik' | 'twseCode' | 'dartCorpCod
   dart: 'dartCorpCode',
 };
 
-// inChain=false:已启用、有 tab 可看,但**不作判据成员**——面板的名单文案不把它列进去,
-// 买方合计线也不收它(见 isAggregateMember)。目前只有 INTC:它和 TSM 同在代工层,
-// 但处在衰退期,毛利率是**供给侧读数**、符号与稀缺溢价相反(INTC 毛利率修复 = 新产能进场),
-// 所以它在组里是**对照样本**而不是判据成员。理由写在 COMPANY_NOTES.INTC。
-/**
- * 面板上的分组。**按「这一格该怎么读」分,不是按行业分** —— 同组的 tab 可以互相比,
- * 跨组的不能。顺序即**资金流向**,也就是 §6.16 产业链投资法的正向拆解链:
- * FCF 增厚 → 扩 capex → 买设备。
- *
- *  · payer       capex 买单方(§6.14 的主角组)。判据是 FCF 会不会转负,毛利率是配角。
- *                组内两个异质点值得单独看:META **不卖云**(纯自用买家,没有云收入对冲),
- *                ORCL 是**举债最凶**的样本(§6.21 绑定链条的中间环节)—— 它和 MSFT 并排
- *                看 capex/FCF 劈叉最有信息量。
- *  · accelerator 算力芯片。**组内分两半读**:NVDA/AMD 是通用 GPU(CUDA 生态 = 结构性护城河),
- *                AVGO/ARM 是定制 ASIC + IP(**CSP 绕开 NVDA 的替代路径,不是补充**)。
- *                两半劈叉 = 大厂议价权变化的直接读数。
- *  · foundry     代工。TSM 是**结构性高毛利**样本(先进制程 + 设计生态);INTC 同层但在衰退期,
- *                是对照(它的毛利率修复 = 新产能进场,符号与稀缺溢价相反)。
- *  · memory      存储。MU/SKHY/SNDK 是**周期性高毛利**(供需缺口的产物,临界点低、重构快猛)。
- *                三家分工:MU = DRAM+NAND 全谱,SKHY = DRAM/HBM 重心,SNDK = **纯 NAND**。
- *                并排才拆得开「HBM 拉动」与「NAND 自身周期」。
- *  · equipment   设备。ASML 单列 —— 它不是「上游产能」,它是**产能的供给方**,差一层
- *                (EUV 近乎垄断无替代)。也是「FCF 增厚 → 扩 capex → 落到设备」这条传导的终点验证。
- *
- * ⚠️ **代工与存储必须分列,这是 §6.16 判据的前置条件**:结构性高毛利见顶后能维持许久,
- * 周期性高毛利见顶即退坡。两组毛利率分开才比得出来 —— 混在一组等于放弃这条判别力。
- *
- * 后续扩位时组结构不用改,直接挂进去(尚未接入,记在这里免得重新设计):
- *   payer      +AAPL(§6.21 的反差样本:同组内它的 capex 不该跟着爆)
- *   算力承包   +CRWV(neocloud 单列一层,ORCL 若要移出 payer 也归这里)
- *   equipment  +AMAT / LRCX / Advantest
- *   电力配套   +VRT / GEV(新层)
- *   中游软件   +IGV / CRM / VEEV(新层,§6.13 时间轴指向 2026)
- */
-export type ChainGroup = 'payer' | 'accelerator' | 'foundry' | 'memory' | 'equipment';
-
-export const GROUP_ORDER: ChainGroup[] = ['payer', 'accelerator', 'foundry', 'memory', 'equipment'];
-export const GROUP_LABELS: Record<ChainGroup, string> = {
-  payer: 'capex 买单',
-  accelerator: '算力芯片',
-  foundry: '代工',
-  memory: '存储',
-  equipment: '设备',
-};
-
+// inChain=false:已启用、照常入库,但**不作判据成员**——买方合计线不收它(见 isAggregateMember)。
+// 目前只有 INTC:它和 TSM 同在代工层,但处在衰退期,毛利率是**供给侧读数**、符号与稀缺溢价相反
+// (INTC 毛利率修复 = 新产能进场),所以它是**对照样本**而不是判据成员。
+// 各家读法与「同组能比、跨组不能」的分组见 docs/ai-chain-handoff.md(分组只是读法,代码里不存)。
 type Company = {
   ticker: string;
   side: SecSide;
   inChain?: boolean;
-  group: ChainGroup;
   /** 省略 = ['sec']。多数公司只走一个源。 */
   sources?: ChainSource[];
   cik?: string;
@@ -96,9 +54,9 @@ type Company = {
 
 export const SEC_COMPANIES: Company[] = [
   // 卖铲子:看毛利率
-  { ticker: 'NVDA', cik: '1045810', side: 'seller', inChain: true, group: 'accelerator' },
-  { ticker: 'MU', cik: '723125', side: 'seller', inChain: true, group: 'memory' }, // 美光:毛利率 = DRAM/NAND 价格周期的免费代理
-  { ticker: 'AMD', cik: '2488', side: 'seller', inChain: true, group: 'accelerator' }, // 加速器侧的第二家,与 NVDA 对读(见 COMPANY_NOTES)
+  { ticker: 'NVDA', cik: '1045810', side: 'seller', inChain: true },
+  { ticker: 'MU', cik: '723125', side: 'seller', inChain: true }, // 美光:毛利率 = DRAM/NAND 价格周期的免费代理
+  { ticker: 'AMD', cik: '2488', side: 'seller', inChain: true }, // 加速器侧的第二家,与 NVDA 对读(见 docs/ai-chain-handoff.md「各家该怎么读」)
   // 代工:**两个源各管一半**。companyfacts 那条不行(ifrs-full 下四科目都在,但期间只有
   // 半年/全年、且最新一期停在 2024-12-31),所以季度四科目走它交给 EDGAR 的季度合并财报 6-K,
   // 月营收走 TWSE(T+10,全链最快)。报表币种是新台币。
@@ -109,7 +67,6 @@ export const SEC_COMPANIES: Company[] = [
     sources: ['sec6k', 'twse'],
     side: 'seller',
     inChain: true,
-    group: 'foundry',
     currency: 'TWD',
   },
   // 设备:同样是 FPI(荷兰),同样只能走季报 6-K。但比 TSM 好办 —— 它用 **US GAAP** 报、
@@ -122,15 +79,14 @@ export const SEC_COMPANIES: Company[] = [
     sources: ['sec6k'],
     side: 'seller',
     inChain: true,
-    group: 'equipment',
     currency: 'EUR',
   },
   // 买铲子:进合计 FCF
-  { ticker: 'MSFT', cik: '789019', side: 'buyer', inChain: true, group: 'payer' },
-  { ticker: 'GOOGL', cik: '1652044', side: 'buyer', inChain: true, group: 'payer' },
-  { ticker: 'AMZN', cik: '1018724', side: 'buyer', inChain: true, group: 'payer' },
-  { ticker: 'META', cik: '1326801', side: 'buyer', inChain: true, group: 'payer' },
-  { ticker: 'ORCL', cik: '1341439', side: 'buyer', inChain: true, group: 'payer' },
+  { ticker: 'MSFT', cik: '789019', side: 'buyer', inChain: true },
+  { ticker: 'GOOGL', cik: '1652044', side: 'buyer', inChain: true },
+  { ticker: 'AMZN', cik: '1018724', side: 'buyer', inChain: true },
+  { ticker: 'META', cik: '1326801', side: 'buyer', inChain: true },
+  { ticker: 'ORCL', cik: '1341439', side: 'buyer', inChain: true },
   // 备查但**不建议开**(inChain 省略 = false),开了只会给对应那条线加噪声。
   // 已移除:AAPL(不在 AI 链上,FCF 由 iPhone 主导)、DELL(整机厂,毛利率不反映芯片稀缺溢价)。
   //
@@ -152,7 +108,6 @@ export const SEC_COMPANIES: Company[] = [
     sources: ['dart'],
     side: 'seller',
     inChain: true,
-    group: 'memory',
     currency: 'KRW',
   },
   // 存储的第三家,也是**唯一的纯 NAND 标的**(MU 是 DRAM+NAND、SKHY 重心在 DRAM/HBM)——
@@ -176,11 +131,11 @@ export const SEC_COMPANIES: Company[] = [
   // 原始单季最早:营收/成本 2023-12-29,ocf/capex 2024-03-29;派生侧 GM/REV TTM 起于 2024-09-27、
   // FCF/CAPEX TTM 起于 2024-12-27、单季 FCF 起于 2024-03-29。**营收与成本对得上公司自己印的
   // `GrossProfit`**(期末 2026-04-03:5,950 − 1,288 = 4,662,分毫不差)—— 这是它的自校验。
-  { ticker: 'SNDK', cik: '2023554', side: 'seller', inChain: true, group: 'memory' },
+  { ticker: 'SNDK', cik: '2023554', side: 'seller', inChain: true },
   // 代工层的**对照样本**(inChain 省略 = false,不作判据成员):和 TSM 同层但在衰退期,
   // 它的毛利率修复 = 新产能进场,符号与「稀缺溢价见顶回落」相反 —— 同组是为了**对照着读**,
-  // 不是为了横向比高低。见 COMPANY_NOTES.INTC。
-  { ticker: 'INTC', cik: '50863', side: 'seller', group: 'foundry' },
+  // 不是为了横向比高低。
+  { ticker: 'INTC', cik: '50863', side: 'seller' },
   // 博通。算力芯片组的**定制 ASIC 那一半** —— 它给 CSP 做定制加速器 XPU(Google TPU / Meta MTIA)
   // 与 AI 网络(Tomahawk / Jericho),是**大厂绕开 NVDA 的替代路径,不是补充**。
   // 它与 NVDA/AMD 那一半的劈叉 = 大厂议价权变化的直接读数,所以必须同组才比得出来。
@@ -197,7 +152,7 @@ export const SEC_COMPANIES: Company[] = [
   //
   // ⚠️ 它真正值钱的数是**每季单独披露的「AI 收入」** —— 那在财报新闻稿(8-K)里,
   // **不在 XBRL**,companyfacts 拿不到。要它得另接一条解析路径,另立需求。
-  { ticker: 'AVGO', cik: '1730168', side: 'seller', inChain: true, group: 'accelerator' },
+  { ticker: 'AVGO', cik: '1730168', side: 'seller', inChain: true },
   // ARM(UK,FPI —— 20-F 年报 + **带完整 inline XBRL 的 6-K 季报**,所以 companyfacts 里
   // 90/91 天的单季跨度都在;TSM/ASML 的 6-K 是 0 份带标记,完全不同,见 isPeriodicForm)。
   //
@@ -208,13 +163,12 @@ export const SEC_COMPANIES: Company[] = [
   //
   // 与 AVGO 同属**定制 ASIC + IP 那一半**:CSP 自研芯片基本都从它的指令集与 CSS 起步,
   // 所以它是那条替代路径的底座。读它只看营收两格 —— 毛利率是常数,答不了稀缺溢价那一问。
-  { ticker: 'ARM', cik: '1973239', side: 'seller', inChain: true, group: 'accelerator' },
+  { ticker: 'ARM', cik: '1973239', side: 'seller', inChain: true },
 ];
 
 /** 已逐家核对过、可入库的标的。核对一家开一家 —— 未核对的进来会污染派生线。 */
 export const ACTIVE_TICKERS = [
-  // 顺序即 tab 顺序(GROUP_ORDER × 组内保持这里的先后)。按资金流向排:
-  // capex 买单 → 算力芯片 → 代工 → 存储 → 设备。
+  // 按资金流向排:capex 买单 → 算力芯片 → 代工 → 存储 → 设备。
   'MSFT',
   'GOOGL',
   'AMZN',
@@ -261,13 +215,6 @@ export function dartCorpCodeOf(ticker: string): string | undefined {
 
 export function sideOf(ticker: string): SecSide | undefined {
   return find(ticker)?.side;
-}
-export function groupOf(ticker: string): ChainGroup | undefined {
-  return find(ticker)?.group;
-}
-/** 某组里当前启用的标的,保持名单原顺序。 */
-export function activeByGroup(group: ChainGroup): string[] {
-  return ACTIVE_TICKERS.filter((t) => groupOf(t) === group);
 }
 export function currencyOf(ticker: string): 'USD' | 'TWD' | 'EUR' | 'KRW' {
   return find(ticker)?.currency ?? 'USD';
@@ -332,8 +279,8 @@ export type TwseKind = (typeof SOURCE_KINDS)['twse'][number];
 export type FundKind = SecKind | TwseKind;
 
 /**
- * 每种格子**画折线还是画柱**。放这里(而不是各自写一张)是因为路由和面板都要用它,
- * 而两处一旦不一致,要么白裁、要么留一条假斜率:
+ * 每种格子**画折线还是画柱**,路由按它决定裁不裁断档(trimsGaps)。看板图的画法是手写在
+ * data/dashboard.json 里的,改这里或改看板时要对一遍,不一致要么白裁、要么留一条假斜率:
  *  · line — 连续的滚动量(TTM)。折线只连点,断档两端会被连成一条**斜率是编的**直线,
  *           故折线序列必须裁断档(见 analytics 的 trailingContiguous)。
  *  · bar  — 离散的期间量(单季 FCF、月营收)。柱子之间不连,空档就是没有柱子 →
@@ -384,11 +331,6 @@ export function kindsOf(ticker: string): readonly FundKind[] {
   ];
 }
 
-/** 因果链内的标的(面板文案列出这些,不列备查的那几家)。 */
-export function chainTickers(side: SecSide): string[] {
-  return SEC_COMPANIES.filter((c) => c.inChain && c.side === side).map((c) => c.ticker);
-}
-
 /** 能进买方合计线的标的:**必须同时是 buyer 且在因果链内**。
  *  把它做成判据而不是靠「备查的那几家恰好都是 seller」这个巧合 —— 哪天往目录里加个
  *  非链内的 buyer(如 AAPL 那种 FCF 由本业主导的),它会静默把零轴垫高、判据直接失效。 */
@@ -412,7 +354,7 @@ export const REQUIRED_CONCEPTS_BY_SIDE: Record<SecSide, string[]> = {
 /**
  * 已知的**结构性缺口**:这个 (ticker, concept) 在 companyfacts 里永远拿不到,报警也修不掉。
  * 键是 `TICKER.concept`。命中就完全不报 —— 这不是「还没修」,是「换源才能修」,
- * 而换源是另立需求。面板那格会空着,desc 里写明原因。
+ * 而换源是另立需求。那条序列就是空的(编辑器里选它会显示暂不可用),原因记在这里。
  *
  * ⚠️ 不要写成「SEC 里没有」:数在 SEC 的**原始 XBRL** 里,只是 companyfacts API
  * 不聚合公司自定义(extension)概念。两件事的处置方向完全不同。
@@ -585,7 +527,7 @@ export function segmentFactsOf(ticker: string): readonly SegmentFact[] {
  *
  * 真正值得报的是**偏离声明**:某家的 tag 换了档(如 AMZN 哪天又开始报纯 PP&E,
  * 或第五家买方切过去)。那时口径变了,合计线的可比性也变了,必须有人看一眼。
- * 不可比本身写在面板文案里(见 regimeChart.hooks 的 SEC_LEASE_CAVEAT),不靠告警提醒。
+ * 不可比本身记在 docs/ai-chain-handoff.md(踩坑 3),不靠告警提醒。
  */
 export const CAPEX_SCOPE_EXPECTED: Record<string, string> = {
   AMZN: 'productive_assets',
@@ -612,7 +554,7 @@ export function expectedCapexScope(ticker: string): string {
  * 「一个季度一次、在吃进新 10-K 的那天让 job 变黄」,不是「每轮复发」(那是完整性体检的性质)。
  * 改了下面的值不会立刻复查,要下一份定期报告进来才生效 —— 想立刻验就 `--force` 单跑那一家。
  *
- * 量化后的判据影响写在面板文案里(见 regimeChart.hooks 的 SEC_LEASE_CAVEAT),不靠告警传达 ——
+ * 量化后的判据影响记在 docs/ai-chain-handoff.md(踩坑 14),不靠告警传达 ——
  * 告警只回答「有没有变」,不回答「有多重要」。为什么不做成序列见 analytics 的 financeLeaseShare。
  */
 export const FINANCE_LEASE_SHARE_CEILING: Record<string, number> = {
@@ -626,39 +568,6 @@ export const FINANCE_LEASE_SHARE_CEILING: Record<string, number> = {
 export function financeLeaseCeiling(ticker: string): number | undefined {
   return FINANCE_LEASE_SHARE_CEILING[ticker];
 }
-
-/**
- * 「这一格的线被断档裁短了」。**必须让读图的人看见**:裁剪本身是对的(折线只连点,断档两端
- * 会被连成一条斜率是编的直线),但**裁掉这件事一直是静默的** —— 用户只看到一条短一点的线,
- * 分不清是「这家上市晚」还是「中间缺了三个季度、TTM 整段作废」。
- *
- * 实测的量级足以误导:AMZN capex 66 点裁到 33(断在 2017 年那次换 tag,源少一个 H1 检查点)、
- * NVDA 16 裁到 11(FY2023 Q1/Q2 的 capex 在 companyfacts 里压根没有)、买方合计 40 裁到 33。
- *
- * ⚠️ 只在面板上说,**不在 job 里报警**:这些缺口是源侧的(补 tag 链没用,得换源),
- * 报出来就是一盏永远修不掉的常驻黄灯 —— 同 KNOWN_GAPS 与 CAPEX_SCOPE_EXPECTED 的理由。
- */
-export type FundTrim = {
-  key: FundSeries; // fundKey(...)
-  dropped: number; // 被裁掉的点数
-  gapFrom: string; // 断档前的最后一点(被裁掉的那侧)
-  gapTo: string; // 断档后的第一点(可见段起点)
-};
-
-/**
- * 「远端已交更新的 10-Q/10-K,但我们库里还没有那一期」。后端由 sec_watermark 与
- * sec_fundamentals 比 filed 得出(见 storage/repository 的 getSecLag),前端据此在那一格
- * 标注「这条线不是最新已报季度」—— 否则读图的人会把三个月前的点当成最新读数。
- */
-export type SecLag = {
-  ticker: string;
-  remoteFiled: string; // submissions 里最新定期报告的申报日
-  localFiled: string | null; // 我们已有的最新申报日;null = 这家一行都没有
-  latestPeriodEnd: string | null; // 我们已有的最新期末,用来在文案里说清「截至哪一期」
-};
-
-/** 一家公司库里最新一期的期末与申报日(见 storage/repository 的 getSecLatestFiled)。 */
-export type SecFiled = { periodEnd: string; filed: string };
 
 /**
  * 面板/路由之间传数据用的键。前缀 `fund:` 表示「基本面序列」,**与来源无关** ——

@@ -100,7 +100,7 @@ export const TAG_CHAINS: Record<CoreConcept, string[]> = {
   // 于是给 Q1 取总额、给 H1 取持续经营,差分出 2.401 − 0.939 = 1.462B,**两条腿基础不同**,
   // 正是本文件开头警告的「在序列中间悄悄换口径」。宁可整条线一致地偏一点,不要中间换基础。
   //
-  // 结论:统一用总额,把偏差当**已量化的口径说明**处理(见 COMPANY_NOTES.AMD)。
+  // 结论:统一用总额,把偏差当**已量化的口径说明**处理(见 docs/ai-chain-handoff.md 踩坑 4)。
   // 盲区:某家有终止经营时,它的 FCF 会虚高「终止经营的经营现金流」那一块。AMD 是卖方、
   // FCF 是配角格,影响有限;哪天**买方**出现终止经营(会进合计线),得在这里重新决策。
   ocf: ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
@@ -287,7 +287,7 @@ export function tagConflicts(facts: CompanyFacts): TagConflict[] {
  *  · **数据画不出干净的线** —— ORCL 只有 FY 与 9M、**一个季度数都没有**;META 断在 2025-12-31。
  *    合计线要求每季每家都有点(见 aggregateFcf),做出来只能静默丢掉 ORCL,
  *    或者把年度点连成一条不存在的匀速线(同「折线只连点,断档必造假斜率」那条坑)。
- * 所以这里只做**偏离声明式**告警,量化结论写在面板文案(SEC_LEASE_CAVEAT)里。
+ * 所以这里只做**偏离声明式**告警,量化结论记在 docs/ai-chain-handoff.md(踩坑 14)。
  */
 const FINANCE_LEASE_ADD_TAG = 'RightOfUseAssetObtainedInExchangeForFinanceLeaseLiability';
 

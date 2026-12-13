@@ -56,7 +56,7 @@ describe('sec fetcher', () => {
    * 回归:`6-K` 既是 FPI 的季报、也是它的**事件公告**。公告那种 reportDate 就等于 filingDate、
    * 只带封面页、零个 us-gaap 事实(实测 ARM 2026-04-21 那份实例 1333 字节)。
    * 拿它定水位 → 远端推高但 processed_filed 永不前进 → **每年两三个月的常驻黄灯**
-   * + 每轮白拉几 MB + 面板假滞后。所以还要求「这份申报真的覆盖一个期间」。
+   * + 每轮白拉几 MB。所以还要求「这份申报真的覆盖一个期间」。
    */
   test('公告型 6-K(reportDate == filingDate)不推水位,季报 6-K 照收', async () => {
     const fakeFetch = async () =>

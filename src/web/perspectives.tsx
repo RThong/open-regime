@@ -2,7 +2,6 @@
 // 取代原 App 里"tabs 只声明 id/label + 相邻 render(tabId) 用字符串分支决定内容"的分离写法——
 // 新增 tab = 往所属视角(pages/<视角>/index)的数组加一条工厂调用,不再牵动 render 分支,两者也不会漂移。
 // 这里只管组装与竖 tab 的先后顺序;工厂与类型在 pages/tabs。
-import { AI } from './pages/ai';
 import { BTC } from './pages/btc';
 import { CREDIT } from './pages/credit';
 import { EDITOR } from './pages/editor';
@@ -35,7 +34,6 @@ export const PERSPECTIVES: Perspective[] = [
   JAPAN,
   INFLATION,
   VALUATION,
-  AI,
   FEATURED,
   EDITOR,
   HEALTH,

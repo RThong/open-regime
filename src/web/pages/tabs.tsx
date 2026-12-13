@@ -1,16 +1,15 @@
 // 各视角共用的 tab 工厂:每个 tab 自带渲染闭包(label/source/render 一处配置)。
 // 注意 tab id 与面板 source 是两回事(如收益曲线 / 期限走势可指向同一 source)。
 import type { ReactNode } from 'react';
-import { FundChart } from '../views/regime/FundChart';
-import { isFundDim, type RegimeDim } from '../views/regime/regimeChart.hooks';
-import { fundamentalDoc, REGIME_DOCS } from './regimeDims';
+import type { RegimeDim } from '../views/regime/regimeChart.hooks';
+import { REGIME_DOCS } from './regimeDims';
 import { DocChart } from '../views/chartDoc/DocChart';
 import { assetDoc } from './assetDoc';
 import { YieldCurvePanel } from '../views/curve/YieldCurvePanel';
 import type { Interval } from '../hooks/interval';
 import type { CurveSource } from '../views/chartDoc/registry';
 
-export type TabDef = { id: string; label: string; group?: string; render: (interval: Interval) => ReactNode };
+export type TabDef = { id: string; label: string; render: (interval: Interval) => ReactNode };
 export type Perspective = { id: string; label: string; tabs: TabDef[] };
 
 export function assetTab(
@@ -29,18 +28,12 @@ export function assetTab(
   };
 }
 
-export function regimeTab(id: string, label: string, dim: RegimeDim, group?: string): TabDef {
+export function regimeTab(id: string, label: string, dim: RegimeDim): TabDef {
   return {
     id,
     label,
-    group,
-    // 固定 dim 是内置 ChartDoc;基本面按名单现算 doc、外加 SEC 提示。都与图表编辑器同一套渲染
-    render: (interval) =>
-      isFundDim(dim) ? (
-        <FundChart dim={dim} doc={fundamentalDoc(dim)} interval={interval} />
-      ) : (
-        <DocChart doc={REGIME_DOCS[dim]} interval={interval} />
-      ),
+    // 内置 ChartDoc,与图表编辑器同一套渲染
+    render: (interval) => <DocChart doc={REGIME_DOCS[dim]} interval={interval} />,
   };
 }
 

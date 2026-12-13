@@ -67,9 +67,7 @@ import { rotationSeries } from '../../shared/indicators/rotationPhase';
 import { cliffSeries, escalateSeries, rollingPctl, stageSeries, stressSeries } from '../../shared/calc/stampede';
 import { nearMinusFar } from '../analytics/termStructure';
 import { openDb } from '../storage/db';
-import { getSecLatestFiled } from '../storage/repository';
 import { FROM_SOURCE, HISTORY_START_DATE, MACRO_HISTORY_START_DATE, SEASONAL_BASELINE_YEARS } from '../config';
-import type { FundTrim, SecFiled, SecLag } from '../../shared/aiChain';
 import {
   type RegimeBody,
   type RegimeCached,
@@ -165,9 +163,6 @@ export const regimeRoute = new Hono().get('/', async (c) => {
     return c.json({
       ...cache.body,
       ...mergeDbRead(cache.body, [sec, job, stampedeRead(cache.body.series, job.series)]),
-      secLag: sec.lag,
-      secTrim: sec.trims,
-      secFiled: getSecLatestFiled(db),
       refreshing,
       partial,
     });
@@ -613,9 +608,6 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
 
   const series: Record<string, Point[]> = {};
   const unavailable: string[] = [];
-  let secLag: SecLag[] = [];
-  let secTrim: FundTrim[] = [];
-  let secFiled: Record<string, SecFiled> = {};
 
   // 有值 → 落对外序列;否则记入 unavailable。收敛 5 处「存在性分支」,读时一目了然。
   // ⚠️ 判的是 **length 不是真值**:`[]` 在 JS 里是真的,而「源返回 200 但内容为空」
@@ -1150,9 +1142,6 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
       put(out, rows);
     });
     unavailable.push(...sec.unavailable);
-    secLag = sec.lag;
-    secTrim = sec.trims;
-    secFiled = getSecLatestFiled(db);
   } finally {
     db.close();
   }
@@ -1165,7 +1154,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   );
   put('stCliff', series.vixeqVix ? cliffSeries(series.vixeqVix).filter((p) => p.value === 1) : undefined);
 
-  const fresh: RegimeBody = { series, unavailable, ohlc, secLag, secTrim, secFiled };
+  const fresh: RegimeBody = { series, unavailable, ohlc };
   // 全成功才算 complete(降级结果只短暂缓存、不落盘,见 swrCache)。例外:SEC 那几条是季频,靠独立 job 逐季攒,
   // 从没跑过 job 的库里必然缺——不能让这类常态把整条路由的缓存永久关掉。
   // 没配 key 时 EIA 那 14 条恒缺 —— 与 SEC 同属「必然缺」,不能让它把缓存永久关掉。

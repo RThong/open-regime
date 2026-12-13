@@ -1,9 +1,7 @@
-// regime 视角的总表:各视角的 ChartDoc 汇总成 REGIME_DOCS,外加按名单现算的基本面维度(fundamentalDoc)。都由 DocChart 画。
+// regime 视角的总表:各视角的 ChartDoc 汇总成 REGIME_DOCS。都由 DocChart 画。
 // 放在 pages 层:视图(views/chartDoc、views/regime)只收 ChartDoc,不认识具体有哪些视角。
 import type { ChartDoc } from '../views/chartDoc/chartDoc';
-import type { FixedDim, FundDim } from '../views/regime/regimeChart.hooks';
-import { AI_DOCS } from './ai/docs';
-import { fundDoc } from './ai/fundamentals';
+import type { FixedDim } from '../views/regime/regimeChart.hooks';
 import { BTC_DOCS } from './btc/docs';
 import { CREDIT_DOCS } from './credit/docs';
 import { ATTACK_DEFENSE } from './featured/attackDefense';
@@ -28,22 +26,7 @@ export const REGIME_DOCS: Record<FixedDim, ChartDoc> = {
   ...INFLATION_DOCS,
   ...OIL_DOCS,
   ...BTC_DOCS,
-  ...AI_DOCS,
   ...VALUATION_DOCS,
   concentration: CONCENTRATION,
   attackDefense: ATTACK_DEFENSE,
 };
-
-// 按 dim 缓存:同一 dim 永远拿到同一份 doc(DocChart 以它为初值;按名单现算,不缓存的话每次都是新对象)。
-// 没打开的 tab 也不会提前算。
-const FUND_DOCS = new Map<FundDim, ChartDoc>();
-
-/** 基本面 dim → 它的 ChartDoc(按公司名单与数据源现算,见 ai/fundamentals 的 fundDoc)。 */
-export function fundamentalDoc(dim: FundDim): ChartDoc {
-  const hit = FUND_DOCS.get(dim);
-  if (hit) return hit;
-
-  const doc = fundDoc(dim.slice('fundamentals:'.length));
-  FUND_DOCS.set(dim, doc);
-  return doc;
-}

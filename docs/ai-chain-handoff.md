@@ -11,9 +11,13 @@
 
 ---
 
+> **前端现状(2026-12-13)**:AI 面板已从代码迁到看板文件 `data/dashboard.json`(AI › 产业 只放 NVDA / MU 的营收与毛利率格),
+> 产业链 15 家明细、买方合计 tab、SEC 滞后 / 断档 / 申报日三条提示都撤了。下面各格的数据 job 照常入库,要看哪家让 agent 从库 / `/api/regime` 取;
+> 原面板文案(`COMPANY_NOTES` 等)在 git 历史的 `src/web/pages/ai/fundamentals.ts`。
+
 ## 名单与源(`src/shared/aiChain.ts`)
 
-15 家,五组。**组的顺序即资金流向**(§6.16 正向拆解链:FCF 增厚 → 扩 capex → 买设备),
+15 家,五组(组是读法,代码里不存)。**组的顺序即资金流向**(§6.16 正向拆解链:FCF 增厚 → 扩 capex → 买设备),
 **同组能横向比、跨组不能**。
 
 | group | 成员 | side | 这一组读什么 |
@@ -47,8 +51,8 @@ SNDK 里没有 HBM,它动 = NAND 侧真的在动。
 | `twse` | TSM | 台湾证交所 OpenAPI **月营收**;缺月与 2015 起历史由 SEC 上的营收公告 6-K 补(`fetchers/tsmcRevenue6k`) | T+10 |
 | `dart` | SKHY | 韩国金融监督院**季度全表**,要免费 key | T+45 |
 
-**一家可以走多个源** —— 各测度的最佳来源本来就不同。四处按源查表分派,漏一处是编译错误:
-`SOURCE_KINDS` / `SOURCE_NEEDS` / job 的 `RUNNERS`+`ADAPTERS` / 面板的 `SOURCE_PANES`。
+**一家可以走多个源** —— 各测度的最佳来源本来就不同。三处按源查表分派,漏一处是编译错误:
+`SOURCE_KINDS` / `SOURCE_NEEDS` / job 的 `RUNNERS`+`ADAPTERS`。
 
 ### 格子(`SOURCE_KINDS`)
 
@@ -119,7 +123,7 @@ ASML 四科目全部       **T+16~17**              ← 四个一起到,无错�
 
 ---
 
-## 各家该怎么读(面板 `COMPANY_NOTES` 里有完整版)
+## 各家该怎么读(完整版是原面板的 `COMPANY_NOTES`,见 git 历史)
 
 - **NVDA / AMD** 同组,毛利率**可横向比** —— 同批客户同波需求,差距即定价权差距。
   AMD 抬升先于 NVDA 回落 = 客户接受第二供应商。
@@ -171,11 +175,11 @@ ASML 四科目全部       **T+16~17**              ← 四个一起到,无错�
    NVDA capex 换 tag 三期差额全 0(尽管行文写作 "and intangible assets");AMZN 真差 +15.8%。
 
 3. **AMZN capex 无可选项** —— 2017-03-31 后不再披露纯 PP&E tag。故用 `CAPEX_SCOPE_EXPECTED`
-   声明已知状态,**只在偏离声明时报警**;不可比本身写进面板文案。永久黄灯会把真信号淹掉。
+   声明已知状态,**只在偏离声明时报警**;不可比本身记在这里(原面板文案已撤)。永久黄灯会把真信号淹掉。
 
 4. **ocf 用总额优先,不是持续经营优先**。试过反过来(为对齐只含持续经营的 capex),更糟:
    持续经营那个 tag「有终止经营才报」,AMD 的 Q1 就没有 → 同一差分组里换基础。
-   代价:AMD FY2025 FCF 虚高 1.216B(终止经营 OCF),写在 `COMPANY_NOTES.AMD`。
+   代价:AMD FY2025 FCF 虚高 1.216B(终止经营 OCF)。
 
 5. **恰好为 0 不进派生**(你自己那个 commit)。ORCL 2009 的 CostOfRevenue 是占位 0,
    真实成本在 CostOfServices 下 → 吞掉一季 → 毛利率虚高且不报错。
@@ -217,7 +221,7 @@ ASML 四科目全部       **T+16~17**              ← 四个一起到,无错�
     **MSFT 两个财年前还是 1~2%,是新出现的。**
     → 合计约 358 亿,对当时买方合计 TTM FCF **+1,259 亿**(六季从 +2,232 亿掉下来,约 −250 亿/季),
     相当于**把零轴穿越提前约 1.4 个季度**。**不翻符号 → 只做偏离声明式守卫
-    (`FINANCE_LEASE_SHARE_CEILING`)+ 面板量化文案,没做成第二条线。**
+    (`FINANCE_LEASE_SHARE_CEILING`)+ 量化结论记在这里(原面板文案已撤),没做成第二条线。**
     不做序列还有第二个理由:**画不出干净的线** —— ORCL 只有 FY 与 9M、一个季度数都没有,
     META 断在 2025-12-31;合计线要求每季每家都有点,做出来只能静默丢掉 ORCL 或连出假斜率(见坑 13)。
 
@@ -268,8 +272,8 @@ com.mtv.sec   天天 13:00 / 19:00   → src/server/jobs/aiChainFundamentals.ts
   并触发「财报稿 vs 报表」的比对守卫(差超 0.5% 报警)
 - **设备层还缺 AMAT / LRCX / Advantest**(都能走 sec 源,名单加一行即可,零新代码)。
   它们毛利率长期稳定,信息量在**营收同比** —— `rev` / `revGrowth` 两格现在已经有了
-- **后续扩位的层级表**记在 `ChainGroup` 的注释里(AAPL 进 payer 当反差样本、CRWV 单列
-  「算力承包」、VRT/GEV「电力配套」、IGV/CRM/VEEV「中游软件」)。**组结构不用改,直接挂进去**
+- **后续扩位的层级表**(原 `ChainGroup` 注释,代码已删):AAPL 进 payer 当反差样本、CRWV 单列
+  「算力承包」(ORCL 若要移出 payer 也归这里)、AMAT/LRCX/Advantest 进 equipment、VRT/GEV「电力配套」、IGV/CRM/VEEV「中游软件」
 - **AVGO 的 AI 收入**:量过了,**别做**。它在 8-K 新闻稿的 CEO 引语里、不在 XBRL,
   12 个季度只有 3 个能拿到季度金额,措辞每季都变,还有**年度值混在同一句式里**
   (2024-12 那句 `$12.2B` 是 FY 不是季度)、同段还混着下季指引。覆盖率 25% 且无自校验,

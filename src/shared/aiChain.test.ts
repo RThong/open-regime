@@ -4,9 +4,6 @@ import {
   SEC_COMPANIES,
   SOURCE_KINDS,
   SOURCE_NEEDS,
-  GROUP_LABELS,
-  GROUP_ORDER,
-  activeByGroup,
   activeBySource,
   activeInSecTable,
   cikOf,
@@ -124,43 +121,6 @@ describe('源映射(表驱动)', () => {
     expect(hasSource('TSM', 'sec6k')).toBe(true);
     expect(hasSource('TSM', 'sec')).toBe(false);
     expect(hasSource('NVDA', 'sec6k')).toBe(false);
-  });
-});
-
-describe('面板分组', () => {
-  test('每家都归了组,且组与 side/inChain 不矛盾', () => {
-    for (const c of SEC_COMPANIES) {
-      expect(c.group, `${c.ticker} 没归组`).toBeTruthy();
-      // 买方必在 capex 买单组:它们的判据是 FCF,和卖方那几组读法完全不同。
-      if (c.side === 'buyer') expect(c.group, `${c.ticker} 是买方却不在 payer`).toBe('payer');
-      // 反过来也要成立:payer 组里混进卖方,就会有人拿它的 FCF 去对零轴读。
-      if (c.group === 'payer') expect(c.side, `${c.ticker} 在 payer 组却不是买方`).toBe('buyer');
-    }
-  });
-
-  test('分组是启用名单的一个划分:不重不漏', () => {
-    const all = GROUP_ORDER.flatMap((g) => activeByGroup(g));
-    expect([...all].sort()).toEqual([...ACTIVE_TICKERS].sort());
-    expect(new Set(all).size).toBe(all.length); // 不重
-  });
-
-  test('组内成员符合各自的读法', () => {
-    // 顺序即资金流向:capex 买单 → 算力芯片 → 代工 → 存储 → 设备。
-    expect(activeByGroup('payer')).toEqual(['MSFT', 'GOOGL', 'AMZN', 'META', 'ORCL']);
-    // 组内分两半:NVDA/AMD 通用 GPU(CUDA 生态),AVGO/ARM 定制 ASIC + IP
-    // (**CSP 绕开 NVDA 的替代路径,不是补充**)。两半劈叉 = 大厂议价权变化的直接读数,故必须同组。
-    expect(activeByGroup('accelerator')).toEqual(['NVDA', 'AMD', 'AVGO', 'ARM']);
-    // 代工与存储**必须分列**:TSM 是结构性高毛利(先进制程 + 设计生态),存储三家是周期性高毛利
-    // (供需缺口的产物)。结构性见顶后能维持许久、周期性见顶即退坡 —— 混一组这条判别力就没了。
-    expect(activeByGroup('foundry')).toEqual(['TSM', 'INTC']);
-    // 存储内部按产品谱系排:MU 全谱 → SKHY 重 DRAM/HBM → SNDK 纯 NAND。
-    expect(activeByGroup('memory')).toEqual(['MU', 'SKHY', 'SNDK']);
-    // 设备单列:ASML 不是「上游产能」,是产能的**供给方**,差一层(EUV 近乎垄断无替代)。
-    expect(activeByGroup('equipment')).toEqual(['ASML']);
-  });
-
-  test('每组都有中文名(缺了 tab 条上会出现空标签)', () => {
-    for (const g of GROUP_ORDER) expect(GROUP_LABELS[g]).toBeTruthy();
   });
 });
 

@@ -82,7 +82,7 @@ export const CREDIT_TERM: { tenor: string; series: string }[] = [
 // AI 资本开支巨头 + 甲骨文 + 新云 CoreWeave + SpaceX 的单名 CDS(ICE Clear Credit 免费 EOD 结算价)。
 // ticker = ICE instrumentName 首段;name = 显示名(不依赖 ICE 里的 "Oracle Cop" 等错拼)。
 // 存库 series_id = ICE_CDS_{ticker}。顺序:焦点 Oracle 打头,其余按篮子排。
-// core = 缺任一即视为数据源异常(见 missingCoreCds);前端「AI CDS」默认显示哪几家另在 pages/ai/docs 写。
+// core = 缺任一即视为数据源异常(见 missingCoreCds);前端「AI CDS」默认显示哪几家另在 data/dashboard.json(看板 AI › AI CDS)写。
 // coupon 缺省 = 100bp(投资级惯例);高收益名只挂 500bp 合约,需单独给。
 // jpy = 不走 ICE:日元计价、来自 DTCC 成交披露,存库 series_id = DTCC_CDS_{ticker}(见 fetchers/dtccCds)。
 // 其余名字 ICE 开始存数之前的历史也由 DTCC 回填进 DTCC_CDS_{ticker},读时接在 ICE 前面(Apple 成交太稀,不回填)。

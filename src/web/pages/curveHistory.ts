@@ -1,4 +1,4 @@
-// 曲线期限走势 tab 的 ChartDoc 生成器(美债 / OIS / 实际 / BEI / 日债 / AI CDS 共用):
+// 曲线期限走势 tab 的 ChartDoc 生成器(美债 / OIS / 实际 / BEI / 日债共用;AI CDS 已导出到 data/dashboard.json):
 // 第 1 格 = 该曲线每个期限一条线(默认只显示几条,其余隐藏、图例里点一下就出来),之后每个差值一格(长腿 − 短腿,0 基线),
 // 可选再挂一格现货蜡烛当对照。期限清单取注册表同族的全部序列,曲线加了期限这里自动跟上。
 import { SERIES_COLORS } from '../chart/palette';
@@ -14,8 +14,6 @@ type Options = {
   spreads?: Spread[];
   /** 现货蜡烛对照(注册表 id)。只给真的相关的那个 tab 配 —— 不是每格都该挂一条风险资产 */
   spot?: { series: string; title: string };
-  /** 纵轴从 0 起(CDS:读的是「涨了几成」,自动缩放只包数据那段会把小幅变化放大成满格);利率不加,钉 0 会把 10bp 级的动作压扁 */
-  zeroBase?: true;
 };
 
 const RIGHT = [{ id: 'right', side: 'right' as const }];
@@ -24,7 +22,7 @@ function tenorOf(d: SeriesDef): string {
   return d.source.kind === 'curve' ? d.source.tenor : d.id;
 }
 
-export function curveHistoryDoc({ family, shown, desc, spreads = [], spot, zeroBase }: Options): ChartDoc {
+export function curveHistoryDoc({ family, shown, desc, spreads = [], spot }: Options): ChartDoc {
   const defs = REGISTRY.filter((d) => d.family === family);
   const idOf = (tenor: string) => {
     const def = defs.find((d) => tenorOf(d) === tenor);
@@ -45,7 +43,7 @@ export function curveHistoryDoc({ family, shown, desc, spreads = [], spot, zeroB
   const tenorPane: Pane = {
     id: 'p1',
     stretch: 2,
-    scales: zeroBase ? [{ ...RIGHT[0], expandVisibleTo: [0, 0] }] : RIGHT,
+    scales: RIGHT,
     layers: tenorLayers,
     desc,
   };

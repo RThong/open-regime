@@ -13,7 +13,7 @@ A personal, local-only markets dashboard, organized as **vertical perspectives**
 - **Regime perspectives** — macro/market *regime* indicators pulled on demand from
   FRED / CBOE / CNN / Yahoo / Eris / MOF+JPX / CFTC / Shiller / ICE / DTCC / FINRA / EIA / BOJ / Cabinet Office /
   Chicago Fed / Kansas City Fed / IMF PortWatch / Squeezemetrics / BRK / Coinbase / Ornn: **信用 · 流动性 · 情绪 ·
-  宏观 · 能源 · 利率 · 日本 · AI · 通胀 · 估值**, plus a **特色指标 → 攻防** tab
+  宏观 · 能源 · 利率 · 日本 · 通胀 · 估值**, plus a **特色指标 → 攻防** tab (AI lives in the local dashboard file, see below)
   (XLP/QQQ offense-defense regime via ZigZag). Series with a trailing distribution add
   P5/P95 bands, a current-percentile badge, and red/green shading of extreme periods.
 
@@ -139,14 +139,13 @@ src/
     │                        palette · analysis · drawings (hit-testing) + primitives/ (lightweight-charts plugins: axis decor,
     │                        band fill, day bands, drawings)
     ├── views/               business views reused across perspectives
-    │   ├── regime/          /api/regime data hook + FundChart (SEC notes); REGIME_DOCS (ChartDoc per tab) from pages/*/docs
+    │   ├── regime/          /api/regime data hook; REGIME_DOCS (ChartDoc per tab) from pages/*/docs
     │   ├── curve/           yield-curve snapshot panel (YieldCurve* + yieldCurve hooks); tenor history is a ChartDoc (pages/curveHistory)
     │   └── chartDoc/        ChartDoc format + series registry (shared by the editor and fixed panels)
     └── pages/               one dir per perspective (= route): index (its tabs) + docs (its ChartDocs)
         │                    + components only that perspective uses
         ├── tabs.tsx         tab factories (asset/regime/curve) + TabDef / Perspective types
         ├── rates/           … + PolicyPathPanel
-        ├── ai/              … + IndustryChainPanel + fundamentals (per-company ChartDoc)
         ├── featured/        attack-defense (XLP/QQQ ZigZag, computed server-side) + concentration ChartDocs
         ├── editor/          chart editor (free-form composer)
         ├── custom/          user-built perspectives / tabs (a column of charts, stored in localStorage)
@@ -206,7 +205,7 @@ several horizontal tabs:
 | 能源 Energy | 油市结构 (Strait of Hormuz daily transits · Brent−WTI · diesel/gasoline/3-2-1 crack) · 炼厂·库存 (开工率 + 馏分油收率 + 加工量/产量同比 + 表观需求同比 + 库存与出口的**季节 z**，判紧张来自需求还是供应) · 泵价·加价 (retail diesel/gasoline vs wholesale) | Yahoo / EIA / IMF PortWatch |
 | 利率 Rates | 收益曲线 · 期限走势 (+ 10Y−1Y / 30Y−10Y spread panes) · SOFR OIS · OIS 走势 · 加息定价 / 定价走势 (OIS-implied hikes + Kansas City Fed policy-rate skew) · 利率波动率 (MOVE) · 实际收益率 (TIPS 曲线) · 实际走势 · 长端分解 (5y5y 通胀远期 + 期限溢价(Kim-Wright vs NY Fed ACM 两模型并排) + A vs L 缺口(KW 预期短端 vs HLW r*+5y5y) + HLW r*) | FRED / Eris / NY Fed / Kansas City Fed / Yahoo |
 | 日本 Japan | 日元 (USD-JPY + 1-month realized vol + 1-month ATM implied vol backed out from DTCC FX option trades + 美日 2Y 利差 + CFTC 持仓) · 资金流 (MOF weekly cross-border securities flows, 52-week sums) · JGB 收益曲线 · 期限走势 · 银行 (deposit/loan pass-through + MUFG) · 通胀 (CGPI + core-core CPI · Tankan firms' 1y/5y inflation expectations) · 日债波动率 (JGB VIX) · 景气 (Cabinet Office leading / coincident CI) · 产出缺口 (需給ギャップ + 潜在成長率及四项贡献度) · 长端分解 (期限溢价 + 预期短端 + 自然利率 r\* 及 95% 区间，**r\* 是实际口径、与名义两条分格**) · 实际利率 (daily 10Y real yield backed out of JSDA inflation-indexed JGB prices + matched nominal + BEI, history from Japan Bond Trading BB since 2024-04) | Yahoo / DTCC / CFTC / MOF / JPX / BOJ / e-Stat / Cabinet Office / Nakajima / JSDA / JBTS |
-| AI | 算力价格 (H100/H200/B200/B300 GPU 租赁成交价) · 买方合计 (AI 链 capex/FCF 判据线 + capex ÷ operating cash flow + net shareholder returns vs net debt financing) · AI CDS (AI 巨头 + Oracle + CoreWeave + SoftBank 单名 CDS，bp；ICE 结算价，之前约 2 年与软银由 DTCC 成交补) · 产业链 (15 家公司财务明细) | Ornn / ICE / DTCC / SEC / TWSE |
+| AI (dashboard file `data/dashboard.json`, not in code) | 产业 (NVDA quarterly revenue YoY + gross margin, MU revenue + gross margin) · 算力价格 (H100 GPU 租赁成交价) · AI CDS (AI 巨头 + Oracle + CoreWeave + SoftBank 单名 CDS，bp；ICE 结算价，之前约 2 年与软银由 DTCC 成交补). Other AI-chain fundamentals stay in the DB for ad-hoc queries | Ornn / ICE / DTCC / SEC |
 | 通胀 Inflation | 通胀预期 (BEI) · 通胀走势 (+ 1Y / 2Y zero-coupon inflation swaps) · 通胀来源 (RBOB YoY 等) | US Treasury (BEI) / FRED / DTCC / Yahoo |
 | 估值 Valuation | Shiller CAPE regime + daily CAPE (from 2006-12, S&P 500 close × monthly CAPE ÷ monthly average price) · excess CAPE yield ECY (100/CAPE − 10Y TIPS real yield, daily, from 2018) | Shiller / Yahoo / US Treasury |
 | BTC | 市场 (spot candles + Coinbase spot daily volume + 1Y rolling Sharpe + CoinMarketCap crypto Fear & Greed) · 链上 (±5% realized supply density · AVIV = price ÷ True Market Mean) · 周期 (research-only tranche position: buy 1/3 on deep AVIV, 2/3 on supply density + liquidity turn, full on trend confirmation; exit on liquidity red or 100-day MA break) · 期权 · IBIT | Bitstamp / Coinbase / CoinMarketCap / BRK / Deribit / CBOE |
