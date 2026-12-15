@@ -21,6 +21,7 @@ import { syncedArchiveRuns, type ArchiveRun } from '../fetchers/snapshotArchive'
 import { updateDtccCds, type DtccCdsResult } from './dtccCdsSnapshot';
 import { updateDtccZcis, type ZcisResult } from './dtccZcisSnapshot';
 import { updateDtccFxVol, type FxVolResult } from './dtccFxVolSnapshot';
+import { updateSaxoFxVol, type SaxoFxVolResult } from './saxoFxVolSnapshot';
 import { updateCreditSpreads } from './creditSpreadSnapshot';
 import { updateMoveIndex, ingestArchivedMove, type MoveUpdateResult } from './moveSnapshot';
 import { updateIsm, type IsmResult } from './ismSnapshot';
@@ -57,6 +58,8 @@ type RunDailyJobOpts = {
   zcisUpdater?: (db: Database) => Promise<ZcisResult>;
   /** 美元/日元 1 个月平值隐含波动率(DTCC 外汇期权成交反推)更新器(注入式;CLI 传 updateDtccFxVol,测试省略以免联网)。 */
   fxVolUpdater?: (db: Database) => Promise<FxVolResult>;
+  /** 盛宝场外外汇期权报价页(平值隐含波动率 + 25Δ 风险逆转)更新器(注入式;CLI 传 updateSaxoFxVol,测试省略以免联网)。 */
+  saxoFxVolUpdater?: (db: Database) => Promise<SaxoFxVolResult>;
   /** ICE BofA 信用利差(FRED 只留 3 年,落库保历史)更新器(注入式;CLI 传 updateCreditSpreads,测试省略以免联网)。 */
   creditSpreadUpdater?: (db: Database) => Promise<{ total: number; succeeded: number; failures: string[] }>;
   /** MOVE 债市波动率更新器(注入式;CLI 传 updateMoveIndex,测试省略以免联网)。 */
@@ -219,6 +222,17 @@ export async function runDailyJob(opts: RunDailyJobOpts): Promise<void> {
   if (opts.fxVolUpdater) {
     await withJobRun(opts.db, 'dtcc_fx_vol', async () => {
       const { written, failed } = await opts.fxVolUpdater!(opts.db);
+      return failed.length
+        ? { status: 'failed', error: failed.join('; '), recordsWritten: written }
+        : { status: 'success', recordsWritten: written };
+    });
+  }
+
+  // saxo_fx_vol 分组:盛宝场外外汇期权报价页。快照型(页面只有当天、不可回填),抓失败 / 版式变了 / 源停更 → failed,
+  // 当天后续触发点重跑。
+  if (opts.saxoFxVolUpdater) {
+    await withJobRun(opts.db, 'saxo_fx_vol', async () => {
+      const { written, failed } = await opts.saxoFxVolUpdater!(opts.db);
       return failed.length
         ? { status: 'failed', error: failed.join('; '), recordsWritten: written }
         : { status: 'success', recordsWritten: written };
@@ -408,6 +422,7 @@ const DAILY_GROUPS: GroupTable = {
   sbg_cds: () => ({ sbgCdsUpdater: (db: Database) => updateDtccCds(db) }),
   dtcc_zcis: () => ({ zcisUpdater: (db: Database) => updateDtccZcis(db) }),
   dtcc_fx_vol: () => ({ fxVolUpdater: (db: Database) => updateDtccFxVol(db) }),
+  saxo_fx_vol: () => ({ saxoFxVolUpdater: (db: Database) => updateSaxoFxVol(db) }),
   credit_spread: () => ({ creditSpreadUpdater: updateCreditSpreads }),
   move: () => ({ moveUpdater: updateMoveIndex, archiveRuns: syncedArchiveRuns }),
   ism: () => ({ ismUpdater: updateIsm }),

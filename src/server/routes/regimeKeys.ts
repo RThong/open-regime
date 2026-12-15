@@ -35,6 +35,12 @@ export const JOB_WRITTEN_SERIES = [
   ['zcis2y', 'DTCC_ZCIS_2Y'],
   // 美元/日元 1 个月平值隐含波动率(日频,daily 的 dtcc_fx_vol 分组写库)。同 ISM,不进「缺着也缓存」的豁免
   ['usdjpyIv1m', 'DTCC_USDJPY_IV1M'],
+  // 盛宝场外外汇期权报价(日频,daily 的 saxo_fx_vol 分组写库;库里还存了其它 10 个货币对和 3m / 9m / 1y,看板暂不用)
+  ['usdjpyAtm1wSaxo', 'SAXO_USDJPY_ATM_1W'],
+  ['usdjpyAtm1mSaxo', 'SAXO_USDJPY_ATM_1M'],
+  ['usdjpyAtm6mSaxo', 'SAXO_USDJPY_ATM_6M'],
+  ['usdjpyRr1mSaxo', 'SAXO_USDJPY_RR25_1M'],
+  ['usdjpyRr6mSaxo', 'SAXO_USDJPY_RR25_6M'],
   // SPX 30 天恒定期限 25Δ(日频,daily 的 spx_skew 分组写库)。同 ISM,不进「缺着也缓存」的豁免
   ['spxPutIv25', 'CBOE_SPX30_PUT25'],
   ['spxCallIv25', 'CBOE_SPX30_CALL25'],

@@ -173,10 +173,17 @@ export const REGIME_SERIES = [
   'corTermSpread',
   'usd',
   'usdjpy',
-  // USD/JPY 1 个月(21 日)已实现波动率,年化 %:日元 carry 的波动腿(隐含波动率无免费源,见 docs/data-sources-candidates.md)
+  // USD/JPY 1 个月(21 日)已实现波动率,年化 %:日元 carry 的波动腿
   'usdjpyRv21',
   // USD/JPY 1 个月平值隐含波动率(%,DTCC 场外期权成交反推,daily 的 dtcc_fx_vol 分组写库,2024-11 起)
   'usdjpyIv1m',
+  // 盛宝场外外汇期权报价页(daily 的 saxo_fx_vol 分组写库,2026-12-15 起往后攒):平值隐含波动率 1w / 1m / 6m(%)、
+  // 25Δ 风险逆转 1m / 6m(波动率点,负 = 日元看涨期权更贵)。见 fetchers/saxoFxo
+  'usdjpyAtm1wSaxo',
+  'usdjpyAtm1mSaxo',
+  'usdjpyAtm6mSaxo',
+  'usdjpyRr1mSaxo',
+  'usdjpyRr6mSaxo',
   'cftcJpy',
   // Squeezemetrics GEX:做市商 SPX 期权 gamma 敞口(亿美元 / SPX 每 1 点),正 = 压波动、负 = 放大波动(伽马挤压那一侧)
   'gex',
