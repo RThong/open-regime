@@ -7,13 +7,9 @@ import { fetchSaxoFxo, SAXO_TENORS, type SaxoFxoReport, type SaxoTable } from '.
 const STALE_DAYS = 5;
 
 /** 平值 / 风险逆转两张表 → market_series 的 SAXO_{PAIR}_{ATM|RR25}_{TENOR}(%,风险逆转是波动率点)。 */
-export function saxoSeriesId(pair: string, kind: 'ATM' | 'RR25', tenor: string): string {
-  return `SAXO_${pair}_${kind}_${tenor.toUpperCase()}`;
-}
-
 function rowsOf(table: SaxoTable, kind: 'ATM' | 'RR25', date: string) {
   return [...table].flatMap(([pair, byTenor]) =>
-    SAXO_TENORS.map((t) => ({ seriesId: saxoSeriesId(pair, kind, t), obsDate: date, value: byTenor[t] })),
+    SAXO_TENORS.map((t) => ({ seriesId: `SAXO_${pair}_${kind}_${t.toUpperCase()}`, obsDate: date, value: byTenor[t] })),
   );
 }
 

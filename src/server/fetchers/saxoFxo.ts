@@ -20,26 +20,15 @@ export type SaxoFxoReport = {
   rr25: SaxoTable;
 };
 
-const MONTHS: Record<string, string> = {
-  Jan: '01',
-  Feb: '02',
-  Mar: '03',
-  Apr: '04',
-  May: '05',
-  Jun: '06',
-  Jul: '07',
-  Aug: '08',
-  Sep: '09',
-  Oct: '10',
-  Nov: '11',
-  Dec: '12',
-};
-
 function parseDate(html: string): string {
   const m = html.match(/class="blogTitle">\s*(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}), \d{4} GMT/);
-  if (!m || !MONTHS[m[2]]) throw new Error('盛宝期权页:页头日期解析不出(版式变了?)');
+  const text = m ? `${m[1].padStart(2, '0')} ${m[2]} ${m[3]}` : '';
+  const t = Date.parse(`${text} UTC`);
+  // Date.parse 会把「31 Feb」顺延成 3 月 3 日:转回来对不上原文 = 不存在的日期
+  if (Number.isNaN(t) || new Date(t).toUTCString().slice(5, 16) !== text)
+    throw new Error(`盛宝期权页:页头日期解析不出(版式变了?)${text}`);
 
-  return `${m[3]}-${MONTHS[m[2]]}-${m[1].padStart(2, '0')}`;
+  return new Date(t).toISOString().slice(0, 10);
 }
 
 /** 取某个标题(mainTitle)之后、下一个标题之前的那段 HTML。 */
@@ -60,19 +49,29 @@ function parseTable(html: string, title: string): SaxoTable {
   const tenors = [...body.matchAll(/<TH>([^<]+)<\/TH>/gi)].map((m) => m[1].trim().toLowerCase());
   if (tenors.join() !== SAXO_TENORS.join()) throw new Error(`盛宝期权页「${title}」表头期限变了:${tenors.join(',')}`);
 
-  // 每行:货币对 → 即期 → 6 格「值 (日变动)」
-  const rows = [...body.matchAll(/class="volPair">([A-Z]{6})<\/td>[\s\S]*?<\/tr>/g)];
-  const table: SaxoTable = new Map(
-    rows.map(([row, pair]) => {
-      // 即期那格也是「数 (变动%)」的样子,先剔掉
-      const quotes = row.replace(/<td class="spot">[\s\S]*?<\/td>/i, '');
-      const cells = [...quotes.matchAll(/<TD[^>]*>\s*(-?\d+(?:\.\d+)?) \([^)]*\)\s*<\/TD>/gi)].map((c) => Number(c[1]));
-      if (cells.length !== SAXO_TENORS.length)
-        throw new Error(`盛宝期权页「${title}」${pair} 行有 ${cells.length} 格,应为 6`);
+  // 每个数据行(表头那行有 <th>,跳过)都必须解析成功,一行认不出就整页报错 —— 快照漏存一个货币对就永久补不回来
+  const rows = body
+    .split(/<tr[\s>]/i)
+    .slice(1)
+    .filter((tr) => !/<th[\s>]/i.test(tr))
+    .map((tr) => {
+      // 每格内容:货币对 → 即期「数 (变动%)」→ 6 格「值 (日变动)」;即期之后的格数必须正好 6,每格都得是数
+      const cells = [...tr.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/gi)].map((c) => ({ attrs: c[1], text: c[2].trim() }));
+      const pair = cells.find((c) => /^[A-Z]{6}$/.test(c.text))?.text;
+      const spot = cells.findIndex((c) => /class="spot"/.test(c.attrs));
+      if (!pair || spot < 0) throw new Error(`盛宝期权页「${title}」有一行认不出货币对 / 即期格(版式变了?)`);
 
-      return [pair, Object.fromEntries(SAXO_TENORS.map((t, i) => [t, cells[i]])) as Record<SaxoTenor, number>];
-    }),
-  );
+      const quotes = cells.slice(spot + 1).map((c) => c.text.match(/^(-?\d+(?:\.\d+)?) \([^)]*\)$/));
+      if (quotes.length !== SAXO_TENORS.length || quotes.some((q) => !q))
+        throw new Error(`盛宝期权页「${title}」${pair} 行报价格不是 6 个数:${cells.map((c) => c.text).join(' | ')}`);
+
+      const byTenor = Object.fromEntries(SAXO_TENORS.map((t, i) => [t, Number(quotes[i]?.[1])]));
+
+      return [pair, byTenor as Record<SaxoTenor, number>] as const;
+    });
+
+  const table: SaxoTable = new Map(rows);
+  if (table.size !== rows.length) throw new Error(`盛宝期权页「${title}」有重复的货币对行`);
   if (!table.has('USDJPY')) throw new Error(`盛宝期权页「${title}」没有 USDJPY 行(版式变了?)`);
 
   return table;
@@ -80,11 +79,13 @@ function parseTable(html: string, title: string): SaxoTable {
 
 /** 解析报价页;版式不对一律抛,不悄悄丢格。 */
 export function parseSaxoFxo(html: string): SaxoFxoReport {
-  return {
-    date: parseDate(html),
-    atm: parseTable(html, 'ATM VOLATILITIES'),
-    rr25: parseTable(html, '25-DELTA RISK REVERSAL'),
-  };
+  const atm = parseTable(html, 'ATM VOLATILITIES');
+  const rr25 = parseTable(html, '25-DELTA RISK REVERSAL');
+  // 两张表列的是同一批货币对;对不上说明有一张解析漏了
+  const pairs = (t: SaxoTable) => [...t.keys()].sort().join();
+  if (pairs(atm) !== pairs(rr25)) throw new Error(`盛宝期权页:两张表货币对不一致(${pairs(atm)} vs ${pairs(rr25)})`);
+
+  return { date: parseDate(html), atm, rr25 };
 }
 
 /** 快照型源(不可回填)→ 用 withRetry 躲一次网络抖动;4xx 是源明确拒绝,不重试。 */

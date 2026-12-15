@@ -85,6 +85,10 @@ function sector200(cn: string, en: string): SeriesMeta {
   ]);
 }
 
+// 盛宝外汇期权报价序列共用的搜索别名
+const SAXO_ATM = ['日元', 'yen', '波动率', '隐含', 'saxo'];
+const SAXO_RR = ['日元', 'yen', 'risk reversal', '偏斜', 'saxo'];
+
 export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   // ── 资产
   qqq: daily('资产', 'QQQ 纳指 100', '$', ['纳指', 'nasdaq']),
@@ -121,41 +125,11 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     '隐含',
     'carry',
   ]),
-  usdjpyAtm1wSaxo: daily('资产', 'USD/JPY 1 周平值隐含波动率 (盛宝报价)', '%', [
-    '日元',
-    'yen',
-    '波动率',
-    '隐含',
-    'saxo',
-  ]),
-  usdjpyAtm1mSaxo: daily('资产', 'USD/JPY 1 个月平值隐含波动率 (盛宝报价)', '%', [
-    '日元',
-    'yen',
-    '波动率',
-    '隐含',
-    'saxo',
-  ]),
-  usdjpyAtm6mSaxo: daily('资产', 'USD/JPY 6 个月平值隐含波动率 (盛宝报价)', '%', [
-    '日元',
-    'yen',
-    '波动率',
-    '隐含',
-    'saxo',
-  ]),
-  usdjpyRr1mSaxo: daily('资产', 'USD/JPY 1 个月 25Δ 风险逆转 (盛宝报价)', '波动率点', [
-    '日元',
-    'yen',
-    'risk reversal',
-    '偏斜',
-    'saxo',
-  ]),
-  usdjpyRr6mSaxo: daily('资产', 'USD/JPY 6 个月 25Δ 风险逆转 (盛宝报价)', '波动率点', [
-    '日元',
-    'yen',
-    'risk reversal',
-    '偏斜',
-    'saxo',
-  ]),
+  usdjpyAtm1wSaxo: daily('资产', 'USD/JPY 1 周平值隐含波动率 (盛宝报价)', '%', SAXO_ATM),
+  usdjpyAtm1mSaxo: daily('资产', 'USD/JPY 1 个月平值隐含波动率 (盛宝报价)', '%', SAXO_ATM),
+  usdjpyAtm6mSaxo: daily('资产', 'USD/JPY 6 个月平值隐含波动率 (盛宝报价)', '%', SAXO_ATM),
+  usdjpyRr1mSaxo: daily('资产', 'USD/JPY 1 个月 25Δ 风险逆转 (盛宝报价)', '波动率点', SAXO_RR),
+  usdjpyRr6mSaxo: daily('资产', 'USD/JPY 6 个月 25Δ 风险逆转 (盛宝报价)', '波动率点', SAXO_RR),
 
   // ── 波动率
   vix: daily('波动率', 'VIX', undefined, ['恐慌']),
