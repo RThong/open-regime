@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { PROJECT_ROOT } from '../config';
 
 /**
- * 看板定义(视角 → 横 tab → 图)的读取:本机文件 data/dashboard.json(gitignored,不进公开仓库)。
+ * 看板定义(视角 → 横 tab → 图)的读取:文件 data/dashboard.json(进 git,换机器 pull 即同步)。
  * 只读:看板只靠改这个文件来改(手改 / AI 改),页面刷新即生效;页面不往回写,免得两边互相覆盖。
  *  · GET /api/dashboard → { doc };文件不存在时 doc 为 null
  * 内容只校验外形(v = 1、perspectives 是数组),逐项解析在前端 parseDashboard。

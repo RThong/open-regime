@@ -34,5 +34,3 @@ data/cache/
 # Actions 快照存档(私有仓库 market-snapshots 的本地浅克隆)
 data/market-snapshots/
 
-# 看板定义(视角 / tab / 图),本机文件,见 server/routes/dashboard
-data/dashboard.json

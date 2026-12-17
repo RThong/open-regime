@@ -1,0 +1,2112 @@
+{
+  "v": 1,
+  "perspectives": [
+    {
+      "id": "ai",
+      "label": "AI",
+      "tabs": [
+        {
+          "id": "industry",
+          "label": "产业",
+          "blocks": [
+            {
+              "id": "monitor",
+              "kind": "industryMonitor"
+            },
+            {
+              "id": "monitor-history",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "产业监控 · 历史",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "imScore",
+                        "scale": "right",
+                        "color": "#f59e0b",
+                        "title": "综合分"
+                      },
+                      {
+                        "id": "sw",
+                        "series": "imStageSwitch",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "资金阶段切换",
+                        "render": {
+                          "kind": "events",
+                          "opacity": 0.8
+                        }
+                      },
+                      {
+                        "id": "bg1",
+                        "series": "imStageGreen",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "绿",
+                        "render": {
+                          "kind": "background",
+                          "opacity": 0.14
+                        }
+                      },
+                      {
+                        "id": "bg2",
+                        "series": "imStageYellow",
+                        "scale": "right",
+                        "color": "#eab308",
+                        "title": "黄",
+                        "render": {
+                          "kind": "background",
+                          "opacity": 0.16
+                        }
+                      },
+                      {
+                        "id": "bg4",
+                        "series": "imStageOrange",
+                        "scale": "right",
+                        "color": "#f97316",
+                        "title": "橙",
+                        "render": {
+                          "kind": "background",
+                          "opacity": 0.18
+                        }
+                      },
+                      {
+                        "id": "bg3",
+                        "series": "imStageRed",
+                        "scale": "right",
+                        "color": "#ef4444",
+                        "title": "红",
+                        "render": {
+                          "kind": "background",
+                          "opacity": 0.2
+                        }
+                      }
+                    ],
+                    "desc": "综合分 0–100(越高越危险)= 100 × 各项得分 ÷ 可用项满分:资金压力 30 + 回报风险 30(得分 = 30 × d × r,d = 外部依赖系数)+ CDS 15 + 上游 15 + 市场定价 10。\n背景色 = 资金与回报的状态标签(不是风险分):自筹期 capex ÷ OCF < 90% 绿、≥ 90% 黄;融资压力期 边际 ROIC − WACC ≥ +1pp 黄、否则橙;整体 ROIC < WACC 红。竖线 = 资金阶段切换(自筹期 ↔ 融资压力期)生效的那天。\n季频读数从五家里最晚的首次定期申报日起生效(页头的「自某季」是数据所属季度,色带比它晚:2026Q1 转融资压力期,色带 2026-04-30 才变)。两次申报之间不变,曲线和色带是台阶状。\n日频:CDS 只在有新实际报价时重算(3 个报价中位数,最多沿用 5 个美债营业日,之后变灰);市场定价分数取 3 个交易日中位数,颜色相对当前档位连续 3 个交易日才升降。\n缺数的项不计分,按能算的项的满分折算 —— 看下一格。\n⚠️ 只有一个周期,没法回测;阈值与系数是 AI 拟定、用户认可的初始值,属观测不是信号。历史用最新申报(含重述)的值按首次申报日重建,不等于当时可见的历史。回报很好时综合分不反映融资规模(用户接受,由 CDS 补位)。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 0.5,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l2",
+                        "series": "imCoverage",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "可用项满分",
+                        "render": {
+                          "kind": "line",
+                          "step": true
+                        }
+                      }
+                    ],
+                    "desc": "当天能算的项一共多少分(满 100)。低于 100 的那段 = 有项缺数,综合分按能算的项折算:CDS 历史短(ORCL 2025-08 起;四家巨头均值要 ≥ 3 家有报价,2026-02 起)。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "roic",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "AI 买方合计 · ROIC vs WACC",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "buyerRoic",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "整体 ROIC (%)"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "buyerRoicMarginal",
+                        "scale": "right",
+                        "color": "#a78bfa",
+                        "title": "边际 ROIC (%)",
+                        "render": {
+                          "kind": "line",
+                          "baseline": 0
+                        }
+                      },
+                      {
+                        "id": "l3",
+                        "series": "buyerWacc",
+                        "scale": "right",
+                        "color": "#f97316",
+                        "title": "WACC (%)"
+                      }
+                    ],
+                    "desc": "定义:整体 ROIC = TTM NOPAT ÷ 期末投入资本;NOPAT = 营业利润 ×(1 − 有效税率),税率 = 所得税 ÷(净利 + 所得税)。\n边际 ROIC = TTM NOPAT 同比增量 ÷ 投入资本同比增量:新砸进去的钱赚多少。\nWACC = 按市值加权的股权成本与税后债务成本:股权成本 = 10Y 国债 + β × Damodaran 隐含 ERP(β = 各家对 SPY 的 2 年周收益 β);债务成本 = Moody's Aaa / Baa 公司债收益率均值;E = 稀释股数 × 季末收盘(股数与股价都按拆股调整到同一口径;财年 Q4 没有单季 EPS,股数沿用上一季),D = 投入资本里权益以外那部分(账面)。五家按 E + D 加权。\n\n读法:边际 ROIC 跌破 WACC = 新增投入已经不赚资本成本;整体 ROIC 还高于 WACC 是旧资产在撑。中金 2026-11-09 研报同一判断。\n对账(2026-12 复算,括号里是中金):整体 ROIC 2026Q3 14.7%(15%);边际 ROIC 2024Q2 高点 47%(44%)、2026Q3 7.7%(6.1%)。WACC 中金没公开口径,这里是自定的常规做法,看趋势别抠水平。\n\n口径:MSFT GOOGL AMZN META ORCL 五家**先求和再相除**,TTM,按日历季度对齐(ORCL 的 2/5/8/11 月财季归到所在日历季度),点落在日历季末。\n数据:SEC companyfacts(XBRL 财报实际值,读时现拉),季末后约 3–6 周发布;最新一期看图上最后一个点。⚠️ 取的是最新申报(含重述)的值,历史会被事后回改,不是当时看到的数:回测别拿它论证「当时就该看出来」。\n投入资本 = 股东权益 + 债务 + 商业票据 + 融资租赁 + 经营租赁。经营租赁 2019 年才进资产负债表,所以从 2019 年起。\n⚠️ 边际 ROIC 是两个增量相除,投入资本同比增量小的季度会很跳(2022 年那段负值是利润同比下滑、投入资本照涨)。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "left",
+                        "side": "left"
+                      },
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "buyerNopatMargin",
+                        "scale": "left",
+                        "color": "#eab308",
+                        "title": "税后经营利润率 (%,左轴)"
+                      },
+                      {
+                        "id": "l5",
+                        "series": "buyerTurnover",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "资本周转率 (%,右轴)"
+                      }
+                    ],
+                    "desc": "定义:ROIC = 税后经营利润率(NOPAT ÷ TTM 营收)× 资本周转率(TTM 营收 ÷ 投入资本)。\n读法:利润率没掉、周转率一路往下 = ROIC 下滑来自资本开支堆出来的投入资本跑在营收前面,不是生意变差。\n对账(括号里是中金):周转率 2023Q1 105%(109%)→ 2026Q3 65%(66%)。2019–2023 年比中金低约 3 个百分点:ORCL 只在年报列经营租赁,这里缺季沿用年报值(最多 4 季),中金口径未公开。\n\n口径:MSFT GOOGL AMZN META ORCL 五家**先求和再相除**,TTM,按日历季度对齐(ORCL 的 2/5/8/11 月财季归到所在日历季度),点落在日历季末。\n数据:SEC companyfacts(XBRL 财报实际值,读时现拉),季末后约 3–6 周发布;最新一期看图上最后一个点。⚠️ 取的是最新申报(含重述)的值,历史会被事后回改,不是当时看到的数:回测别拿它论证「当时就该看出来」。\n投入资本 = 股东权益 + 债务 + 商业票据 + 融资租赁 + 经营租赁。经营租赁 2019 年才进资产负债表,所以从 2019 年起。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "nvda",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "NVDA · 营收同比与毛利率",
+                "panes": [
+                  {
+                    "id": "p5",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l5",
+                        "series": "fund:NVDA:revGrowth",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "NVDA 单季营收同比(%)",
+                        "render": {
+                          "kind": "signed"
+                        }
+                      }
+                    ],
+                    "desc": "定义:**单季**营收同比 = 本季 / 去年同季 − 1,按财季对齐(不按日期减 365 天 —— 13 周周历会漂)。\n\n为什么用单季而不是 TTM 同比:同比本身已经去掉季节性(比的是同一个财季),而单季比 TTM\n**早半年**反映拐点 —— TTM 同比里当季只占四分之一权重,拐点会被前三季稀释。\n这也是公司自己 headline 的口径(「营收同比 +22%」讲的都是单季)。\n\n  · 增速见顶回落 = 需求侧最早的转弱信号,先于毛利率、更先于买方 FCF 转负。\n  · 前四个季度不出点(没有可比基期);基期为 0 或负也不出点。\n源:SEC XBRL 财报实际值(非预期、非市场定价)。**季频、会因重述回改** —— 用途是证实/证伪叙事,不是择时;不要用它解释当天的价格。\n\n⚠️ 这一格画**柱状不画折线**,所以**不裁断档**:缺哪一季就是少一根柱子,一眼看得见。(折线那几格必须裁 —— 折线只连点,断档两端会被连成一条斜率是编的直线。)也因此,这条的起点可能比同 tab 的折线格更早。\n\nSEC 季报,季末后约 3–6 周发布;最新一期看图上最后一个点。"
+                  },
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "fund:NVDA:gm",
+                        "scale": "right",
+                        "color": "#eab308",
+                        "title": "NVDA TTM 毛利率(%)"
+                      }
+                    ],
+                    "desc": "定义:NVDA TTM 毛利率 =(营收 − 营业成本)/ 营收。\n源:SEC XBRL 财报实际值(非预期、非市场定价)。**季频、会因重述回改** —— 用途是证实/证伪叙事,不是择时;不要用它解释当天的价格。\n\n判据:卖铲子一侧的**稀缺溢价读数**。见顶回落 = 供给追上需求、议价权开始让渡,与买方 FCF 转负是同一转折的两侧(一侧收钱变难,一侧花钱变多)。读**相对自身近年中枢的趋势**,不设硬阈值 —— 要的是「连续多期离开中枢往下」这个形状,不是某一次跌破某个数。\n\n⚠️ 折线只画**最近一段连续序列**(断档两端会被连成一条斜率是编的直线):这格断在 2010-07-31 → 2011-05-01(源里缺那几季的营收 / 成本),更早的 6 个点不画。历史缺口,不会再变。\n\n⚠️ 单季异常先查一次性事项:2025-04-27 那季单季毛利率 60.5% 是 H20 存货减值 45 亿的结果,不是定价能力变化 —— TTM 口径会把它摊四个季度,别读成趋势。\n\nSEC 季报,季末后约 3–6 周发布;最新一期看图上最后一个点。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "mu",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "MU · 营收与毛利率",
+                "panes": [
+                  {
+                    "id": "p5",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l5",
+                        "series": "fund:MU:revGrowth",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "MU 单季营收同比(%)",
+                        "render": {
+                          "kind": "signed"
+                        }
+                      }
+                    ],
+                    "desc": "定义:**单季**营收同比 = 本季 / 去年同季 − 1,按财季对齐(不按日期减 365 天 —— 13 周周历会漂)。\n\n为什么用单季而不是 TTM 同比:同比本身已经去掉季节性(比的是同一个财季),而单季比 TTM\n**早半年**反映拐点 —— TTM 同比里当季只占四分之一权重,拐点会被前三季稀释。\n这也是公司自己 headline 的口径(「营收同比 +22%」讲的都是单季)。\n\n  · 增速见顶回落 = 需求侧最早的转弱信号,先于毛利率、更先于买方 FCF 转负。\n  · 前四个季度不出点(没有可比基期);基期为 0 或负也不出点。\n源:SEC XBRL 财报实际值(非预期、非市场定价)。**季频、会因重述回改** —— 用途是证实/证伪叙事,不是择时;不要用它解释当天的价格。\n\n⚠️ 这一格画**柱状不画折线**,所以**不裁断档**:缺哪一季就是少一根柱子,一眼看得见。(折线那几格必须裁 —— 折线只连点,断档两端会被连成一条斜率是编的直线。)也因此,这条的起点可能比同 tab 的折线格更早。\n\nSEC 季报,季末后约 3–6 周发布;最新一期看图上最后一个点。"
+                  },
+                  {
+                    "id": "p4",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "fund:MU:rev",
+                        "scale": "right",
+                        "color": "#a78bfa",
+                        "title": "MU TTM 营收(百万美元)"
+                      }
+                    ],
+                    "desc": "定义:MU TTM 营收(最近四个季度之和)。\n源:SEC XBRL 财报实际值(非预期、非市场定价)。**季频、会因重述回改** —— 用途是证实/证伪叙事,不是择时;不要用它解释当天的价格。\n\n判据:**需求强度的直接读数**,不经过任何口径转换 —— 它就是已经收到的钱。\n  · 卖方(算力芯片 / 上游产能):营收 = 已发生的出货量 × 价格,比毛利率早一步反映需求变化。\n\n⚠️ 折线只画**最近一段连续序列**(断档两端会被连成一条斜率是编的直线,故断档之前的孤立段读时裁掉);MU 这格目前没有被裁。\n\nSEC 季报,季末后约 3–6 周发布;最新一期看图上最后一个点。"
+                  },
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "fund:MU:gm",
+                        "scale": "right",
+                        "color": "#eab308",
+                        "title": "MU TTM 毛利率(%)"
+                      }
+                    ],
+                    "desc": "定义:MU TTM 毛利率 =(营收 − 营业成本)/ 营收。\n源:SEC XBRL 财报实际值(非预期、非市场定价)。**季频、会因重述回改** —— 用途是证实/证伪叙事,不是择时;不要用它解释当天的价格。\n\n判据:卖铲子一侧的**稀缺溢价读数**。见顶回落 = 供给追上需求、议价权开始让渡,与买方 FCF 转负是同一转折的两侧(一侧收钱变难,一侧花钱变多)。读**相对自身近年中枢的趋势**,不设硬阈值 —— 要的是「连续多期离开中枢往下」这个形状,不是某一次跌破某个数。\n\n⚠️ 折线只画**最近一段连续序列**(断档两端会被连成一条斜率是编的直线,故断档之前的孤立段读时裁掉);MU 这格目前没有被裁。\n\n⚠️ 波幅远大于算力侧,读「在自身周期的哪个位置」而非跨公司比高低。库里实测历史标尺(2010 起):最低 −14.5%(2023-11,亏损年)、上一轮 2018 存储周期峰值 59.6%。**MU 毛利率是 DRAM/NAND 价格周期的免费代理** —— 权威现货价(TrendForce)要钱,而存储是纯周期品:同样的晶圆,价格涨落几乎全反映在毛利率上,增量收入接近全额毛利。\n\nSEC 季报,季末后约 3–6 周发布;最新一期看图上最后一个点。"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "compute",
+          "label": "算力价格",
+          "blocks": [
+            {
+              "id": "h100",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "GPU 租赁成交价 · H100",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "gpuH100",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "GPU 租赁成交价 · H100 (Ornn OCPI)"
+                      }
+                    ],
+                    "desc": "定义:H100(SXM)GPU 租赁成交价,USD/GPU-hour,按成交量加权。\n存量算力的基准价,最老的一代,先看这条判断老卡是否开始被抛售。\n\n⚠️ 只覆盖 neocloud(CoreWeave、Lambda 一类),不含 AWS / Azure / GCP 大云;Ornn 自己也做算力交易。\n历史从 2026-09 起(免费层只给 90 天,之后每天攒)。\n数据:Ornn Compute Price Index(data.ornn.com),免费层无需 key。"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cds",
+          "label": "AI CDS",
+          "blocks": [
+            {
+              "id": "ai-cds",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "expandVisibleTo": [
+                          0,
+                          0
+                        ]
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "cds:Oracle",
+                        "scale": "right",
+                        "color": "#3987e5",
+                        "title": "Oracle"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "cds:Microsoft",
+                        "scale": "right",
+                        "color": "#199e70",
+                        "title": "Microsoft",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l3",
+                        "series": "cds:Alphabet",
+                        "scale": "right",
+                        "color": "#c98500",
+                        "title": "Alphabet",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l4",
+                        "series": "cds:Amazon",
+                        "scale": "right",
+                        "color": "#008300",
+                        "title": "Amazon",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l5",
+                        "series": "cds:Apple",
+                        "scale": "right",
+                        "color": "#9085e9",
+                        "title": "Apple",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l6",
+                        "series": "cds:Nvidia",
+                        "scale": "right",
+                        "color": "#e66767",
+                        "title": "Nvidia"
+                      },
+                      {
+                        "id": "l7",
+                        "series": "cds:Broadcom",
+                        "scale": "right",
+                        "color": "#d55181",
+                        "title": "Broadcom",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l8",
+                        "series": "cds:Dell",
+                        "scale": "right",
+                        "color": "#d95926",
+                        "title": "Dell",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l9",
+                        "series": "cds:Intel",
+                        "scale": "right",
+                        "color": "#eaea9a",
+                        "title": "Intel"
+                      },
+                      {
+                        "id": "l10",
+                        "series": "cds:Meta",
+                        "scale": "right",
+                        "color": "#7aca2b",
+                        "title": "Meta",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l11",
+                        "series": "cds:CoreWeave",
+                        "scale": "right",
+                        "color": "#602bca",
+                        "title": "CoreWeave"
+                      },
+                      {
+                        "id": "l12",
+                        "series": "cds:SpaceX",
+                        "scale": "right",
+                        "color": "#5fddb3",
+                        "title": "SpaceX",
+                        "hidden": true
+                      },
+                      {
+                        "id": "l13",
+                        "series": "cds:SoftBank (JPY)",
+                        "scale": "right",
+                        "color": "#ea9ac2",
+                        "title": "SoftBank (JPY)"
+                      }
+                    ],
+                    "desc": "定义:AI 资本开支巨头 + 甲骨文 + 新云 CoreWeave + SpaceX 的 5Y 单名 CDS 利差(bp)时间走势。\n数据:ICE Clear Credit 免费 EOD 结算价,由合约价按标准 CDS 定价(回收率 40%、违约强度恒定)反解成约定 spread,约 ±10~15bp(CoreWeave 为 500bp 票息档)。\n利差越高 = 市场定价的违约风险越大;甲骨文因 AI 举债显著高于同类,是 AI 信用风险风向标。\n更早的历史(ICE 2026-07-24 起才开始存;CoreWeave 2026-10-15、SpaceX 2026-10-20 起)用 DTCC 公开的成交价补:当天各笔成交的中位数,没成交的日子空着。只补成交够密的那段(之后每个月都至少 8 天有成交),所以各家起点不同:Oracle 2025-08 起,多数 2026 年初到年中起,Apple 不补。和 ICE 重叠期逐日对过,多数公司每天差 1bp 上下;CoreWeave 噪音明显大(约 1%)。\nCoreWeave(~1000bp 量级)= 租算力给巨头、自己举债买卡的新云,信贷型脆弱的前线。\nSpaceX(默认隐藏,~200bp 量级)= FT 报道 AI 对冲盘集中买 CDS 的七家之一。\nSoftBank (JPY)(~500bp 量级)= OpenAI / Stargate 背后的最大举债方。ICE 不清算日本名字,改用 DTCC 公开的成交价:当天各笔成交的中位数,没成交的日子空着(2026 年约六成工作日有点,2025 年约三成)。⚠️ 是日元计价合约(回收率 35%、日元利率换算):比同一家的美元 CDS 读数偏低,和美元那几家比水平时打个折扣,比走势不受影响。\n纵轴从 0 起(对齐常见 CDS 图):高度比例 = 真实幅度,不被自动缩放放大。"
+                  }
+                ],
+                "title": "AI 单名 CDS 利差"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8544f98c",
+      "label": "新视角",
+      "tabs": [
+        {
+          "id": "dd935343",
+          "label": "新标签",
+          "blocks": [
+            {
+              "id": "faad2d7c",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "AI 资本开支:铜 · 白银 · 半导体 + 利率 / 信用",
+                "range": {
+                  "from": "2025-01-09"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1.454,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "log": true
+                      },
+                      {
+                        "id": "left",
+                        "side": "left",
+                        "invert": true
+                      },
+                      {
+                        "id": "s1",
+                        "side": "overlay",
+                        "show": true,
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "yh:^SOX",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "费城半导体 SOX(右轴,对数)",
+                        "drawings": [
+                          {
+                            "id": "d1",
+                            "kind": "vline",
+                            "time": "2026-10-06"
+                          },
+                          {
+                            "id": "d2",
+                            "kind": "vline",
+                            "time": "2026-11-25"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "yh:GC=F",
+                        "calc": {
+                          "op": "/",
+                          "series": "yh:SI=F"
+                        },
+                        "scale": "left",
+                        "color": "#f97316",
+                        "title": "金银比(左轴倒置,往上 = 白银相对走强)"
+                      },
+                      {
+                        "id": "l3",
+                        "series": "lmeCopper3m",
+                        "scale": "s1",
+                        "color": "#38bdf8",
+                        "title": "LME 铜 3M(第三轴,对数)"
+                      }
+                    ],
+                    "desc": "依据:付鹏微博 2026.11.17「铜白银半导体同一叙事·金银比滤波剥离货币属性」,照原图三条线。\n叙事:铜、半导体、白银都是 AI 基础设施资本开支周期的同一个故事。\n金银比倒轴:黄金当纯宏观分母,剥掉白银的货币 / 避险属性,剩下白银的工业需求;线往上 = 金银比下降 = 白银相对走强。\n金银比用 COMEX 期货 GC=F ÷ SI=F 现算(与现货比价差很小)。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1.546,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "invert": true
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      },
+                      {
+                        "id": "s2",
+                        "side": "overlay",
+                        "show": true,
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "cds:Nvidia",
+                        "scale": "right",
+                        "color": "#d946ef",
+                        "title": "英伟达 5Y CDS(右轴,bp)"
+                      },
+                      {
+                        "id": "l5",
+                        "series": "dgs10",
+                        "calc": {
+                          "op": "-",
+                          "series": "ust1y"
+                        },
+                        "scale": "left",
+                        "color": "#22c55e"
+                      },
+                      {
+                        "id": "l6",
+                        "series": "yh:NVDA",
+                        "scale": "s2",
+                        "color": "#ef4444",
+                        "title": "英伟达股价(第三轴,对数)"
+                      }
+                    ],
+                    "desc": "英伟达 CDS + 股价:付鹏 2026.10.31「科技巨头 CDS 金丝雀」—— 信用领先股价,CDS 走阔、股价高位收敛。\n⚠️ 英伟达 CDS 只有 2026-07 起(之前 DTCC 成交太稀不回填),原图里的 1Y CDS 我们没有。\n美债 10Y:自己加的贴现率参照,素材没有直接依据(08.29「英伟达长久期资产」讲的是短端 2Y)。"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fx-persp",
+      "label": "周期观测",
+      "tabs": [
+        {
+          "id": "fx-mtab",
+          "label": "分子·分母观测",
+          "blocks": [
+            {
+              "id": "b01",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ECY 日频：分母的合成观测",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ecyDaily",
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "ECY 日频（100/CAPE − 实际10Y）",
+                        "refLines": [
+                          {
+                            "price": 0,
+                            "title": "0"
+                          }
+                        ]
+                      }
+                    ],
+                    "desc": "ECY = 1/CAPE − 实际 10Y（%）。只当观测量：派息率 < 1 时 ECY 还随实际利率同向变，只有实际利率与派息率不变时，其变动才与「风险溢价 − 长期增长」同向。越低 = 要的补偿越少或押的增长越高、容错越小。见执行 §6 分母展开。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l2",
+                        "series": "spx",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "标普 500"
+                      }
+                    ],
+                    "desc": "价格参照（对数）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b02",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "CAPE：月度（Shiller）+ 日频自算",
+                "range": {
+                  "from": "2006-12-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "cape",
+                        "scale": "right",
+                        "color": "#b45309",
+                        "title": "CAPE 月度",
+                        "render": {
+                          "kind": "line",
+                          "step": true
+                        },
+                        "percentile": {
+                          "riskTail": "high",
+                          "since": "2000-01-01"
+                        }
+                      },
+                      {
+                        "id": "l2",
+                        "series": "capeDaily",
+                        "scale": "right",
+                        "color": "#9ca3af",
+                        "title": "CAPE 日频自算"
+                      }
+                    ],
+                    "desc": "月度分位只看 cape（2000 起 P5/P95）。日频 = 当月 CAPE × 当日收盘 ÷ 当月均价；E10 滞后 1~3 个月，文件最后一月之后只反映价格。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "spx",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "标普 500"
+                      }
+                    ],
+                    "desc": "价格参照（对数）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b03",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "买方 capex ÷ 经营现金流（g 的可持续性）",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "fund:buyerCapexOcf",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "capex ÷ OCF（TTM）",
+                        "refLines": [
+                          {
+                            "price": 100,
+                            "title": "FCF 零轴"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "fund:buyerCapexOcfQ",
+                        "scale": "right",
+                        "color": "#f59e0b",
+                        "title": "capex ÷ OCF（单季）"
+                      }
+                    ],
+                    "desc": "MSFT GOOGL AMZN META ORCL 合计，先求和再相除。超过 100% = 资本开支吃掉全部经营现金流、FCF 转负，靠外部融资撑（微观 §6.14）。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "fund:buyerFcfQ",
+                        "scale": "right",
+                        "color": "#16a34a",
+                        "title": "买方合计单季 FCF",
+                        "render": {
+                          "kind": "signed"
+                        }
+                      }
+                    ],
+                    "desc": "单季 FCF（百万美元），正绿负红。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b04",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "买方融资：治理项 G",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "fund:buyerShareholderReturn",
+                        "scale": "right",
+                        "color": "#16a34a",
+                        "title": "净股东回报（回购+股息−发股）",
+                        "render": {
+                          "kind": "line",
+                          "baseline": 0
+                        }
+                      },
+                      {
+                        "id": "l2",
+                        "series": "fund:buyerDebtFinancing",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "净债务及其他融资",
+                        "render": {
+                          "kind": "line",
+                          "baseline": 0
+                        }
+                      },
+                      {
+                        "id": "l3",
+                        "series": "fund:buyerSbc",
+                        "scale": "right",
+                        "color": "#6b7280",
+                        "title": "股权激励 SBC"
+                      }
+                    ],
+                    "desc": "TTM，百万美元。净股东回报转负 = 从回购注销转向发股稀释，G 项变差（4.20 :87 价值维护）。「净债务」由恒等式减出，含融资租赁本金等，不是纯债务；发股含员工行权款。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b05",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM：分子领先（新订单 / 就业）",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "制造业 PMI",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "ismMfgNewOrders",
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "制造业 新订单"
+                      },
+                      {
+                        "id": "l3",
+                        "series": "ismMfgEmployment",
+                        "scale": "right",
+                        "color": "#9ca3af",
+                        "title": "制造业 就业"
+                      }
+                    ],
+                    "desc": "扩散指数，50 = 持平。新订单领先头条；交货变慢会抬高头条。历史为每月最后一次发布值拼接，非官方修订全序列。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "ismSvc",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "服务业 PMI",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l5",
+                        "series": "ismSvcNewOrders",
+                        "scale": "right",
+                        "color": "#7c3aed",
+                        "title": "服务业 新订单"
+                      }
+                    ],
+                    "desc": "服务业。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b06",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "核心资本品订单 / 出货（AI capex 的实体端）",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "coreCapexOrders",
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "核心资本品新订单"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "coreCapexShipments",
+                        "scale": "right",
+                        "color": "#93c5fd",
+                        "title": "核心资本品出货"
+                      }
+                    ],
+                    "desc": "非国防、剔除飞机，十亿美元、名义、季调。订单领先出货；与买方 capex÷OCF 并读。约次月底发，advance → 完整 M3 → 次月共三轮修订。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b07",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "初请 / 续请失业金",
+                "range": {
+                  "from": "2021-06-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "initialClaims",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "初请（右，千人）"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "continuingClaims",
+                        "scale": "left",
+                        "color": "#2563eb",
+                        "title": "续请（左，千人）"
+                      }
+                    ],
+                    "desc": "周频、季调。分子侧的高频就业读数；续请上行 = 找工作变难（少招人）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b08",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "期限利差：10Y−1Y / 10Y−2Y",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "dgs10",
+                        "calc": {
+                          "op": "-",
+                          "series": "ust1y"
+                        },
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "10Y − 1Y",
+                        "refLines": [
+                          {
+                            "price": 0,
+                            "title": "0"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "dgs10",
+                        "calc": {
+                          "op": "-",
+                          "series": "ust2y"
+                        },
+                        "scale": "right",
+                        "color": "#9ca3af",
+                        "title": "10Y − 2Y"
+                      }
+                    ],
+                    "desc": "长端 = 生产力 / 远期增长，短端 = 当下经济与美联储。利差收窄到 0 = 短端资金成本追平长端回报，杠杆安全垫变薄（10.17 :22）。读方向要配两端各自怎么动，见四象限分叉。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "dgs10",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "10Y"
+                      },
+                      {
+                        "id": "l4",
+                        "series": "ust1y",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "1Y"
+                      }
+                    ],
+                    "desc": "两端水平。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b09",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "信用：CCC 尾部 vs 高收益整体",
+                "range": {
+                  "from": "2023-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "cccOas",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "CCC 及以下 OAS（右）"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "hyOas",
+                        "scale": "left",
+                        "color": "#2563eb",
+                        "title": "高收益 OAS（左）"
+                      }
+                    ],
+                    "desc": "百分点。CCC 单独冲高、整体不动 = 压力在尾部；B → BB → BBB 依次跟上才算扩散。风险溢价只读方向（执行 §6 分母展开）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b10",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "通胀：CPI 与 ISM 价格",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "cpiYoy",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "CPI 同比"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "coreCpi3m",
+                        "scale": "right",
+                        "color": "#f59e0b",
+                        "title": "核心 CPI 3 个月年化"
+                      },
+                      {
+                        "id": "l3",
+                        "series": "ismMfgPrices",
+                        "scale": "left",
+                        "color": "#6b7280",
+                        "title": "ISM 制造业价格（左）"
+                      }
+                    ],
+                    "desc": "ISM 价格是采购端扩散指数，不含涨幅；判断「台风」因子①要看通胀源头，不看长端回落（执行 §7）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b11",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "政策：目标利率上限 vs 2Y",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "fedTargetUpper",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "联邦基金目标上限",
+                        "render": {
+                          "kind": "line",
+                          "step": true
+                        }
+                      },
+                      {
+                        "id": "l2",
+                        "series": "ust2y",
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "2Y 国债"
+                      }
+                    ],
+                    "desc": "2Y 高于目标上限 = 市场在定价继续加息。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b12",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "风险偏好：SMH ÷ XLP",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "yh:SMH",
+                        "calc": {
+                          "op": "/",
+                          "series": "yh:XLP"
+                        },
+                        "scale": "right",
+                        "color": "#7c3aed",
+                        "title": "SMH ÷ XLP"
+                      }
+                    ],
+                    "desc": "半导体相对必需消费。高位回落 = 风险偏好从进攻转防守（高切低）。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l2",
+                        "series": "yh:SPY",
+                        "scale": "right",
+                        "color": "#111827",
+                        "title": "SPY"
+                      }
+                    ],
+                    "desc": "价格参照（对数）。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "b13",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "融资余额同比",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "marginDebtYoy",
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "title": "FINRA 融资余额同比",
+                        "render": {
+                          "kind": "line",
+                          "baseline": 0
+                        },
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "+50% 极端"
+                          }
+                        ]
+                      }
+                    ],
+                    "desc": "同比冲到 +50% 以上 = 杠杆极端，见顶回落 / 转负 = 去杠杆；同比见顶常早于股市见顶，不是择时信号。"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fx-pmilead",
+          "label": "PMI 领先",
+          "blocks": [
+            {
+              "id": "q01",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 新订单 − 库存",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "ismMfgNewOrders",
+                        "calc": {
+                          "op": "-",
+                          "series": "ismMfgInventories"
+                        },
+                        "scale": "right",
+                        "color": "#2563eb",
+                        "title": "新订单 − 库存（右）",
+                        "refLines": [
+                          {
+                            "price": 0,
+                            "title": "0"
+                          }
+                        ]
+                      }
+                    ],
+                    "desc": "经典的 PMI 领先读法：新订单减库存为正且上行 = 需求快于补库，头条随后跟上。两腿都是同一份 ISM 月报，2018 起。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "q02",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 10Y − 2Y（右移 12 个月）",
+                "range": {
+                  "from": "2009-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "dgs10",
+                        "calc": {
+                          "op": "-",
+                          "series": "ust2y"
+                        },
+                        "scale": "right",
+                        "color": "#dc2626",
+                        "shift": 252,
+                        "title": "10Y − 2Y，右移 252 交易日（右）"
+                      }
+                    ],
+                    "desc": "作者口径：期限利差领先 ISM 约 12 个月（原图用 365 日 Z 分位，编辑器算不了 Z 分位，这里画原始利差）。⚠️ 领先月数是样本内拟合，不稳定，只看方向；右移后最右端那段 = 利差「预告」的未来。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "q03",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 铜 ÷ 金",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "lmeCopper3m",
+                        "calc": {
+                          "op": "/",
+                          "series": "yh:GC=F"
+                        },
+                        "scale": "right",
+                        "color": "#b45309",
+                        "title": "LME 铜 ÷ 金（右）"
+                      }
+                    ],
+                    "desc": "市场定价的增长代理：铜代表工业需求，金代表避险与实际利率。比值与 PMI 同向，市场腿先动。⚠️ 铜 2025 起混有关税 / COMEX 库存与 AI 叙事溢价（微观 §5.21），读方向。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "q04",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 美元净流动性",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "netLiquidity",
+                        "scale": "right",
+                        "color": "#16a34a",
+                        "title": "净流动性 WALCL − TGA − RRP（右，$B）"
+                      }
+                    ],
+                    "desc": "流动性腿的美国近似（作者用的是 G4 M2 / 全球超额流动性，dashboard 没有）。只取周三，看拐点不看水位。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "q05",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 高收益利差（倒轴）",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "invert": true
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "hyOas",
+                        "scale": "right",
+                        "color": "#7c3aed",
+                        "title": "高收益 OAS（右，倒轴）"
+                      }
+                    ],
+                    "desc": "信用收紧领先实体：利差走阔（倒轴向下）常先于 PMI 回落。信用腿也是分母风险溢价的方向代理。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "q06",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "ISM vs 费城联储未来一般活动",
+                "range": {
+                  "from": "2018-01-01"
+                },
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      },
+                      {
+                        "id": "left",
+                        "side": "left"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "ismMfg",
+                        "scale": "left",
+                        "color": "#111827",
+                        "title": "ISM 制造业 PMI（左）",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "l2",
+                        "series": "phillyFutureActivity",
+                        "scale": "right",
+                        "color": "#7c3aed",
+                        "title": "费城联储 未来一般活动（右）",
+                        "refLines": [
+                          {
+                            "price": 0,
+                            "title": "0"
+                          }
+                        ]
+                      }
+                    ],
+                    "desc": "费城联储辖区制造业对未来 6 个月的预期，扩散指数（增加 − 减少，0 = 持平，不是 50）。作者称领先 ISM 约 6 个月；问的是预期，不保证领先，未做平移。样本小、单月跳动大，读几个月的方向。每月第三个周四发，比 ISM 早约两周。"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6d0583a5",
+      "label": "市场宽度",
+      "tabs": [
+        {
+          "id": "1783aeb2",
+          "label": "宽度",
+          "blocks": [
+            {
+              "id": "d186ed32",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "市场宽度",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "spxPctAbove50",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "标普 50 日线上方 %"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "spxPctAbove200",
+                        "scale": "right",
+                        "color": "#f59e0b",
+                        "title": "标普 200 日线上方 %",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1996-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p1n",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "ndxPctAbove200",
+                        "scale": "right",
+                        "color": "#a78bfa",
+                        "title": "纳指 200 日线上方 %",
+                        "refLines": [
+                          {
+                            "price": 50,
+                            "title": "50%"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "spxNewHighs52w",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "标普 52 周新高"
+                      },
+                      {
+                        "id": "l5",
+                        "series": "spxNewLows52w",
+                        "scale": "right",
+                        "color": "#a855f7",
+                        "title": "标普 52 周新低",
+                        "percentile": {
+                          "riskTail": "high",
+                          "since": "1996-01-01"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d22f0896",
+          "label": "行业宽度",
+          "blocks": [
+            {
+              "id": "880c2390",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "行业宽度 · 进攻 / 周期",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "spxSecTech200",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "科技",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l2",
+                        "series": "spxSecComm200",
+                        "scale": "right",
+                        "color": "#a78bfa",
+                        "title": "通信",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p3",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "spxSecConsCyc200",
+                        "scale": "right",
+                        "color": "#f472b6",
+                        "title": "可选消费",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p4",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "spxSecFin200",
+                        "scale": "right",
+                        "color": "#f59e0b",
+                        "title": "金融",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p5",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l5",
+                        "series": "spxSecInd200",
+                        "scale": "right",
+                        "color": "#94a3b8",
+                        "title": "工业",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p6",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l6",
+                        "series": "spxSecMaterials200",
+                        "scale": "right",
+                        "color": "#a16207",
+                        "title": "原材料",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p7",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l7",
+                        "series": "spxSecEnergy200",
+                        "scale": "right",
+                        "color": "#ef4444",
+                        "title": "能源",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "332bbb03",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "行业宽度 · 防御",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "spxSecHealth200",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "医疗",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l2",
+                        "series": "spxSecConsDef200",
+                        "scale": "right",
+                        "color": "#14b8a6",
+                        "title": "必需消费",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p3",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "spxSecUtilities200",
+                        "scale": "right",
+                        "color": "#eab308",
+                        "title": "公用事业",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "p4",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l4",
+                        "series": "spxSecRealEstate200",
+                        "scale": "right",
+                        "color": "#fb923c",
+                        "title": "房地产",
+                        "percentile": {
+                          "riskTail": "low",
+                          "since": "1998-01-01"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
