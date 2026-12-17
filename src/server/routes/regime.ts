@@ -40,6 +40,7 @@ import { type BreadthField, fetchBreadth, fetchSectorPct200 } from '../fetchers/
 import { fetchLme3m } from '../fetchers/westmetall';
 import { realizedVol } from '../analytics/vrp';
 import { fetchBtcVolume } from '../fetchers/coinbaseVolume';
+import { fetchRampTokens } from '../fetchers/rampTokens';
 import {
   subtractAligned,
   subtractAt,
@@ -362,6 +363,11 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     // 不用 ICE BofA A 档利差:FRED 只留 3 年,库里那段 2021-04 ~ 2023-11 缺(见 AGENTS.md FRED 行)
     daaa: fredSeries('DAAA'),
     dbaa: fredSeries('DBAA'),
+    // Ramp AI Index 采用率(月频 %,2023-07 起):当月至少一笔 AI 付款(卡 / 发票 / ACH)的企业占比;Ramp 客户样本偏科技
+    rampAiAdoption: fredSeries('RAMPAIALL', FROM_SOURCE),
+    rampAiOpenai: fredSeries('RAMPAIOPENAI', FROM_SOURCE),
+    rampAiAnthropic: fredSeries('RAMPAIANTHROPIC', FROM_SOURCE),
+    rampAiXai: fredSeries('RAMPAIXAI', FROM_SOURCE),
     gdpReal: fredSeries('A191RL1Q225SBEA', MACRO_HISTORY_START_DATE).then((rows) =>
       rows.flatMap((p) => {
         const end = quarterEndIso(p.date.slice(0, 4), (Number(p.date.slice(5, 7)) + 2) / 3);
@@ -502,6 +508,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     .catch(warnNull('Yahoo SLV / GLD / SMH'));
   // Coinbase BTC-USD 日成交量(2015-07 起,每页 300 天,约 14 个串行请求)
   const btcVolumeP = fetchBtcVolume().catch(warnNull('Coinbase BTC 成交量'));
+  // Ramp AI Index 周度 token 支出 / 用量(官网无文档接口,约 3MB 一次给 2025-01 起全段)
+  const rampTokensP = fetchRampTokens().catch(warnNull('Ramp token'));
   // QQQ / BTC 现货与 BRK 链上:原先由 job 落库,改现拉(live/market 自带缓存,与 /api/vrp 共用一份)
   const qqqBarsP = track(['qqq', ...AD_KEYS, ...RP_KEYS], spotBars('QQQ', FRESH)).catch(warnNull('Yahoo QQQ'));
   // XLP(必需消费):只做攻防比值的防守腿
@@ -647,6 +655,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     breadthSec: breadthSecP,
     lmeCopper: lmeCopperP,
     btcVolume: btcVolumeP,
+    rampTokens: rampTokensP,
     qqqBars: qqqBarsP,
     xlpBars: xlpBarsP,
     btcBars: btcBarsP,
@@ -715,6 +724,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const [breadthSpx, breadthNdx, breadthSec] = await Promise.all([breadthSpxP, breadthNdxP, breadthSecP]);
   const lmeCopper = await lmeCopperP;
   const btcVolume = await btcVolumeP;
+  const rampTokens = await rampTokensP;
   const realizedLoss = await realizedLossP;
   const sthSopr = await sthSoprP;
   const [qqqBars, xlpBars, btcBars, btcClosed, densityRaw, valuation] = await Promise.all([
@@ -781,6 +791,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     unrate: 'unrate',
     gdpReal: 'gdpReal',
     phillyFutureActivity: 'phillyFuture',
+    rampAiAdoption: 'rampAiAdoption',
+    rampAiOpenai: 'rampAiOpenai',
+    rampAiAnthropic: 'rampAiAnthropic',
+    rampAiXai: 'rampAiXai',
     // 下面几条原本只当派生量的腿在内部用(repoStress / vixSpotTerm / rxmSpx),现在原样发出来:
     // 前端用 ChartDoc 的 calc 现算差 / 比值,注册表下拉只放原始序列(派生的那几条仍照算、照发,见下)
     iorb: 'iorb',
@@ -990,6 +1004,25 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   put('buyerWacc', wacc);
   // BTC 系列不截 2018(K 线 2012 起),成交量从源头 2015-07 起全给
   put('btcVolume', btcVolume ?? undefined);
+  // Ramp token:各厂商指数相加 = 总量(与页面增速逐位对上);份额 = 厂商 ÷ 合计。单周噪音大,另发 4 周均
+  const rampSum = (w: Record<string, number>) => Object.values(w).reduce((a, b) => a + b, 0);
+  const rampTotal = (k: 'spend' | 'volume') => rampTokens?.map((w) => ({ date: w.date, value: rampSum(w[k]) }));
+  const rampShare = (maker: string) =>
+    rampTokens?.flatMap((w) =>
+      // 合计 0 的周不出点:0 ÷ 0 = NaN,序列化成 null 发给前端
+      Object.hasOwn(w.spend, maker) && rampSum(w.spend) > 0
+        ? [{ date: w.date, value: (w.spend[maker] / rampSum(w.spend)) * 100 }]
+        : [],
+    );
+  const rampSpend = rampTotal('spend');
+  const rampVolume = rampTotal('volume');
+  put('rampTokenSpend', rampSpend);
+  put('rampTokenVolume', rampVolume);
+  put('rampTokenSpend4w', rampSpend && rollingMean(rampSpend, 4));
+  put('rampTokenVolume4w', rampVolume && rollingMean(rampVolume, 4));
+  put('rampTokenShareAnthropic', rampShare('anthropic'));
+  put('rampTokenShareOpenai', rampShare('openai'));
+  put('rampTokenShareGoogle', rampShare('google'));
   // CFLMI 不截 2018:源头 2008-07 起,全给(宏观从 1995 起,见 MACRO_HISTORY_START_DATE)
   put('lmiFlowUnemp', cflmi?.flowRate);
   put('lmiHiring', cflmi?.hiring);

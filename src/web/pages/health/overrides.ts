@@ -26,6 +26,8 @@ const BUYER_QUARTERLY: HealthOverride = {
   note: '点在季末;最新季丢失时图上标「沿用上次」',
 };
 
+const RAMP_TOKEN: HealthOverride = { rule: { late: 17, stale: 24 }, note: '周五的点约 6 天后才上页面' };
+
 const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   buyerRoic: BUYER_QUARTERLY,
   buyerRoicMarginal: BUYER_QUARTERLY,
@@ -73,6 +75,14 @@ const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   // HLW 季频、日期记季初,发布再滞后一个多季度 → 新一期出来前常落后 230~250 天
   rstarHlwCurrent: { rule: { late: 260, stale: 330 }, note: '日期记季初,发布滞后一个多季度' },
   lProxyHlwT5yifr: { rule: { late: 260, stale: 330 }, note: '跟 HLW r*' },
+  // Ramp token 周(周六~周五)点标周五,约 6 天后才上页面 → 下一期出来前常落后 13 天;周频默认 14 天算偏晚,晚一天就误报
+  rampTokenSpend: RAMP_TOKEN,
+  rampTokenVolume: RAMP_TOKEN,
+  rampTokenSpend4w: RAMP_TOKEN,
+  rampTokenVolume4w: RAMP_TOKEN,
+  rampTokenShareAnthropic: RAMP_TOKEN,
+  rampTokenShareOpenai: RAMP_TOKEN,
+  rampTokenShareGoogle: RAMP_TOKEN,
   // aiChain KNOWN_GAPS['ORCL.cogs']:2011 后不报标准营业成本科目,库里只剩 2011 年前的旧行
   'fund:ORCL:gm': { skip: true, note: '已知缺口:2011 后不报标准营业成本,毛利率算不出' },
 };

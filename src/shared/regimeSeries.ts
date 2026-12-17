@@ -394,6 +394,19 @@ export const REGIME_SERIES = [
   'buyerWacc',
   // Damodaran 月度隐含股权风险溢价 %(NYU Stern xlsx,读时现拉,见 fetchers/damodaranErp)
   'erpDamodaran',
+  // Ramp AI Index 采用率(FRED RAMPAI*,月频 %,当月有一笔 AI 付款的企业占比;日期 = 当月 1 日)
+  'rampAiAdoption',
+  'rampAiOpenai',
+  'rampAiAnthropic',
+  'rampAiXai',
+  // Ramp AI Index 周度 token 支出 / 用量指数(各厂商相加)、4 周均、厂商支出份额 %;点标周五。见 fetchers/rampTokens
+  'rampTokenSpend',
+  'rampTokenVolume',
+  'rampTokenSpend4w',
+  'rampTokenVolume4w',
+  'rampTokenShareAnthropic',
+  'rampTokenShareOpenai',
+  'rampTokenShareGoogle',
   // 产业监控 v4(shared/calc/industryMonitor):逐日综合分 0–100、满分覆盖(能算的项合计多少分)、四色标签 0/1 色带
   'imScore',
   'imCoverage',

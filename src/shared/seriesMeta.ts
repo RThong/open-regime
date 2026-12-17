@@ -85,6 +85,22 @@ function sector200(cn: string, en: string): SeriesMeta {
   ]);
 }
 
+const RAMP = ['ramp', 'ai', '企业'];
+
+function rampAdoption(who: string): SeriesMeta {
+  return {
+    label: `Ramp 企业 AI 采用率 ${who}`,
+    category: 'AI 链',
+    freq: '月',
+    unit: '%',
+    aliases: [...RAMP, '采用率', 'adoption'],
+  };
+}
+
+function rampToken(label: string, unit?: string): SeriesMeta {
+  return { label, category: 'AI 链', freq: '周', ...(unit && { unit }), aliases: [...RAMP, 'token', 'tokenomics'] };
+}
+
 // 盛宝外汇期权报价序列共用的搜索别名
 const SAXO_ATM = ['日元', 'yen', '波动率', '隐含', 'saxo'];
 const SAXO_RR = ['日元', 'yen', 'risk reversal', '偏斜', 'saxo'];
@@ -752,6 +768,18 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     unit: '%',
     aliases: ['mu', '美光', '毛利率', 'gross margin'],
   },
+  // ── Ramp AI Index:采用率走 FRED(全部客户的付款流水),token 走 Ramp 官网(只含接了 token 管理产品的企业)
+  rampAiAdoption: rampAdoption('总体'),
+  rampAiOpenai: rampAdoption('OpenAI'),
+  rampAiAnthropic: rampAdoption('Anthropic'),
+  rampAiXai: rampAdoption('xAI'),
+  rampTokenSpend: rampToken('Ramp 企业 token 支出指数(周)'),
+  rampTokenVolume: rampToken('Ramp 企业 token 用量指数(周)'),
+  rampTokenSpend4w: rampToken('Ramp 企业 token 支出指数 4 周均'),
+  rampTokenVolume4w: rampToken('Ramp 企业 token 用量指数 4 周均'),
+  rampTokenShareAnthropic: rampToken('Ramp token 支出份额 Anthropic', '%'),
+  rampTokenShareOpenai: rampToken('Ramp token 支出份额 OpenAI', '%'),
+  rampTokenShareGoogle: rampToken('Ramp token 支出份额 Google', '%'),
   erpDamodaran: {
     label: '美股隐含股权风险溢价 ERP (Damodaran)',
     category: '估值·结构',
@@ -858,6 +886,13 @@ export const DERIVED: Partial<Record<RegimeSeries, 'calc' | 'server'>> = {
   btcSupplyDensity: 'server', // 7 日均线
   btcVolume: 'server', // BTC 成交量 ÷ 1e3 → 千 BTC
   btcRealizedLoss: 'server', // 7 日已实现亏损 ÷ 持仓成本 × 100
+  rampTokenSpend: 'server', // 各厂商指数相加
+  rampTokenVolume: 'server',
+  rampTokenSpend4w: 'server', // 相加后 4 周均
+  rampTokenVolume4w: 'server',
+  rampTokenShareAnthropic: 'server', // 厂商 ÷ 合计
+  rampTokenShareOpenai: 'server',
+  rampTokenShareGoogle: 'server',
   jpCallRate: 'server', // 日频拆借利率求月均
   jpDepositBeta: 'server', // 累计变动之比
   jpDepositDelta: 'server',
