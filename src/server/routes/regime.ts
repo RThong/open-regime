@@ -274,7 +274,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     'adFastDefense',
     'adFastOffense',
   ];
-  // 轮动阶段标注:QQQ / XLP / VIX 任一沿用上次,整组都标沿用上次(hyOas 读库兜底,不算)
+  // 轮动阶段标注:QQQ / XLP / VIX 任一沿用上次,整组都标沿用上次(hyOas 读库兜底,不算);COR1M 拉不到 → 整组 unavailable
   const RP_KEYS: SeriesKey[] = [
     'rpRotate',
     'rpKill',
@@ -1312,8 +1312,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     // 轮动阶段标注要 hyOas 全历史(现拉只有 3 年,库里补齐的在 dbBacked 里),所以放在读库之后算
     const hy = dbBacked.series.hyOas;
     const rp =
-      xlpBars?.length && qqqBars?.length && raw.vixSpot && hy
-        ? rotationSeries(close(qqqBars), close(xlpBars), raw.vixSpot, hy)
+      xlpBars?.length && qqqBars?.length && raw.vixSpot && hy && raw.cor1m?.length
+        ? rotationSeries(close(qqqBars), close(xlpBars), raw.vixSpot, hy, raw.cor1m)
         : null;
     // 不走 put:标注序列合法地可以为空(没有进行中的恐慌时「A 候选」就没有点),空的照样写,
     // 否则归 unavailable 会让整份结果永远不进缓存、还被 fillFromPrev 补回过期的候选点。只有输入缺了才整组算缺

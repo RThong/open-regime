@@ -530,12 +530,13 @@ describe('轮动阶段(箭头标记子线)', () => {
     expect(view.map((x) => x.id)).toContain('l1#finalKill:0');
   });
 
-  test('请求:源线 + XLP / VIX / HY 三条序列参数,都取日线', () => {
+  test('请求:源线 + XLP / VIX / HY / COR1M 四条序列参数,都取日线', () => {
     expect(layerRequests(rp.layers[0]).map((r) => [r.series, r.daily])).toEqual([
       ['qqq', true],
       ['XLP', true],
       ['vix', true],
       ['hyOas', true],
+      ['cor1m', true],
     ]);
   });
 });

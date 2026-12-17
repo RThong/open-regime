@@ -15,6 +15,9 @@ export const ROTATION_DEFAULTS = {
   rotRel: 0.1, // XLP/QQQ 60 日变化
   killX: -0.05, // 通杀:XLP 从本轮高点回撤
   killV: 25,
+  // 通杀 = 跨板块相关性拉向 1(付鹏的定义):COR1M ≥ 30 才算。历史通杀入场日最低 35.5(2026-03-12),
+  // 2026-12-15 只有 27.4 被它挡掉;只靠这一个反例定,过拟合风险同 §7 否掉的「XLP 回撤 8%」。COR1M 2006 起,之前不查
+  killCor: 30,
   botV: 30,
   minP1: 20, // 第一阶段(QQQ 高点 → XLP 高点)最少交易日
   hyMax: 6, // hyOas ≥ 6% = 信用危机型,不算
@@ -59,7 +62,7 @@ export type RotationEpisode = {
 
 type Seen = { waves: Map<string, string> }; // 恐慌波(按它在全部数据里第一个 VIX ≥ 30 的日子认)→ 这一波 A 第一次出现的那天
 
-type Row = { date: string; q: number; x: number; v: number; h: number };
+type Row = { date: string; q: number; x: number; v: number; h: number; c: number };
 
 const DAY = 86_400_000;
 function days(a: string, b: string) {
@@ -69,18 +72,24 @@ function addDays(d: string, n: number) {
   return new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
 }
 
-/** QQQ / XLP / VIX 三者内连接;hyOas 按日期前向填充(FRED 偶缺天) */
-function joinRows(qqq: Point[], xlp: Point[], vix: Point[], hyOas: Point[]): Row[] {
+/**
+ * QQQ / XLP / VIX 三者内连接;hyOas / COR1M 按日期前向填充(偶缺天),COR1M 起点之前是 NaN。
+ * ponytail: COR1M 前向填充不限天数 —— 源停更会一直拿旧值判通杀;停更靠数据健康页发现,真撞上再加天数上限
+ */
+function joinRows(qqq: Point[], xlp: Point[], vix: Point[], hyOas: Point[], cor1m: Point[]): Row[] {
   const x = new Map(xlp.map((p) => [p.date, p.value]));
   const v = new Map(vix.map((p) => [p.date, p.value]));
   const hy = new Map(hyOas.map((p) => [p.date, p.value]));
+  const cor = new Map(cor1m.map((p) => [p.date, p.value]));
   let h = Number.NaN;
+  let c = Number.NaN;
 
   return qqq.flatMap((p) => {
     h = hy.get(p.date) ?? h;
+    c = cor.get(p.date) ?? c;
     const xv = x.get(p.date);
     const vv = v.get(p.date);
-    return xv !== undefined && vv !== undefined ? [{ date: p.date, q: p.value, x: xv, v: vv, h }] : [];
+    return xv !== undefined && vv !== undefined ? [{ date: p.date, q: p.value, x: xv, v: vv, h, c }] : [];
   });
 }
 
@@ -271,17 +280,18 @@ export function rotationEpisodes(
   xlp: Point[],
   vix: Point[],
   hyOas: Point[],
+  cor1m: Point[],
   cfg: RotationParams = ROTATION_DEFAULTS,
 ): RotationEpisode[] {
-  return runRotation(qqq, xlp, vix, hyOas, cfg).episodes;
+  return runRotation(qqq, xlp, vix, hyOas, cor1m, cfg).episodes;
 }
 
 /**
  * 状态机本体。now = 每天收盘时状态机所处的状态(只用到当天为止的数据 —— 就是当时屏幕上看到的阶段,
  * 和事后倒推到极值日的最终阶段不同);正常 / 冷却的日子不记
  */
-function runRotation(qqq: Point[], xlp: Point[], vix: Point[], hyOas: Point[], cfg: RotationParams) {
-  const rows = joinRows(qqq, xlp, vix, hyOas);
+function runRotation(qqq: Point[], xlp: Point[], vix: Point[], hyOas: Point[], cor1m: Point[], cfg: RotationParams) {
+  const rows = joinRows(qqq, xlp, vix, hyOas, cor1m);
   const now = new Map<string, NowState>();
   // ② 只在 ① 之后第一次 EMA20 下穿 EMA50(死叉)之后找、不含死叉当天(死叉收盘才出现,分界线在它右边):进攻腿趋势还没转弱时 XLP 先见顶,只是防守在涨,
   // 算不上高切低的终点(用户 2026-11-26 定;2022-01-04 那个 ② QQQ 离 ① 才 −1.9%)。EMA 与 TradingView 默认均线同口径
@@ -369,7 +379,8 @@ function runRotation(qqq: Point[], xlp: Point[], vix: Point[], hyOas: Point[], c
     } else if (state === '高切低' && cur) {
       const l1 = idx.get(cur.peakQ) as number;
       const xpk = xlpPeak(l1, i);
-      if (xpk >= 0 && r.x / rows[xpk].x - 1 <= cfg.killX && r.v >= cfg.killV) {
+      const corUp = Number.isNaN(r.c) || r.c >= cfg.killCor;
+      if (xpk >= 0 && r.x / rows[xpk].x - 1 <= cfg.killX && r.v >= cfg.killV && corUp) {
         if (xpk - l1 < cfg.minP1) {
           close(cur, '不算·第一阶段太短');
           lastEnd = i;
@@ -499,9 +510,10 @@ export function rotationSeries(
   xlp: Point[],
   vix: Point[],
   hyOas: Point[],
+  cor1m: Point[],
   cfg: RotationParams = ROTATION_DEFAULTS,
 ) {
-  const { episodes, now } = runRotation(qqq, xlp, vix, hyOas, cfg);
+  const { episodes, now } = runRotation(qqq, xlp, vix, hyOas, cor1m, cfg);
   const shown = episodes.filter((e) => e.outcome === '走完' || e.outcome.startsWith('进行中'));
   const dates = qqq.map((p) => p.date);
   const last = dates[dates.length - 1];
@@ -529,7 +541,7 @@ const ROTATE = '#f59e0b';
 const KILL = '#ef4444';
 const BOTTOM = '#16a34a';
 
-/** 参数面板上的数值阈值并进缺省值(序列参数 def / vix / hy 不在 ROTATION_DEFAULTS 里,自然跳过) */
+/** 参数面板上的数值阈值并进缺省值(序列参数 def / vix / hy / cor 不在 ROTATION_DEFAULTS 里,自然跳过) */
 function rotationParams(inputs: Inputs): RotationParams {
   const picked = Object.entries(inputs).filter(([k, v]) => k in ROTATION_DEFAULTS && typeof v === 'number');
   return { ...ROTATION_DEFAULTS, ...Object.fromEntries(picked) };
@@ -543,7 +555,7 @@ function classOf(flags: Point[][]): LinePoint[] {
   });
 }
 
-// 源线 = QQQ(进攻腿);XLP / VIX / HY 利差是序列参数。固定日线算:状态机按交易日走,周 K 上重算没有意义
+// 源线 = QQQ(进攻腿);XLP / VIX / HY 利差 / COR1M 是序列参数。固定日线算:状态机按交易日走,周 K 上重算没有意义
 export const ROTATION_PHASE: CloseDef = {
   label: '轮动阶段',
   title: () => '轮动阶段',
@@ -554,6 +566,7 @@ export const ROTATION_PHASE: CloseDef = {
     def: { kind: 'series', title: '防守腿', default: 'XLP' },
     vix: { kind: 'series', title: 'VIX', default: 'vix' },
     hy: { kind: 'series', title: 'HY 利差', default: 'hyOas' },
+    cor: { kind: 'series', title: '隐含相关性', default: 'cor1m' },
     // 上限 = 「本轮结束」门槛 resetQ(不开放):入口比它还浅时,进去第二天就被判结束、再进去,细带逐日来回跳
     rotQ: {
       kind: 'number',
@@ -567,6 +580,7 @@ export const ROTATION_PHASE: CloseDef = {
     rotRel: { kind: 'number', title: '高切低·防守/进攻 60 日涨', default: ROTATION_DEFAULTS.rotRel, min: 0, max: 1 },
     killX: { kind: 'number', title: '通杀·防守腿回撤', default: ROTATION_DEFAULTS.killX, min: -0.5, max: 0 },
     killV: { kind: 'number', title: '通杀·VIX ≥', default: ROTATION_DEFAULTS.killV, min: 10, max: 80 },
+    killCor: { kind: 'number', title: '通杀·COR1M ≥', default: ROTATION_DEFAULTS.killCor, min: 0, max: 100 },
     botV: { kind: 'number', title: '恐慌·VIX ≥', default: ROTATION_DEFAULTS.botV, min: 10, max: 80 },
     endUp: { kind: 'number', title: '见底·进攻腿反弹', default: ROTATION_DEFAULTS.endUp, min: 0.01, max: 1 },
     endV: { kind: 'number', title: '见底·VIX <', default: ROTATION_DEFAULTS.endV, min: 10, max: 80 },
@@ -628,11 +642,11 @@ export const ROTATION_PHASE: CloseDef = {
   ],
   compute: (pts, i, { series }) => {
     const dated = (p: LinePoint[]) => p.map((x) => ({ date: x.time, value: x.value }));
-    const [def, vix, hy] = [series.def ?? [], series.vix ?? [], series.hy ?? []];
-    // 缺腿不画(同服务端整组 unavailable):没有 HY 判不出信用危机型,画了会把 2008 这类误画进来
-    if (!pts.length || !def.length || !vix.length || !hy.length) return [[], [], [], [], [], []];
+    const [def, vix, hy, cor] = [series.def ?? [], series.vix ?? [], series.hy ?? [], series.cor ?? []];
+    // 缺腿不画(同服务端整组 unavailable):没有 HY 判不出信用危机型,画了会把 2008 这类误画进来;没有 COR1M 会把 2026-12 这类假通杀画进来
+    if (!pts.length || !def.length || !vix.length || !hy.length || !cor.length) return [[], [], [], [], [], []];
 
-    const r = rotationSeries(dated(pts), dated(def), dated(vix), dated(hy), rotationParams(i));
+    const r = rotationSeries(dated(pts), dated(def), dated(vix), dated(hy), dated(cor), rotationParams(i));
     const toLine = (rows: Point[]) => rows.map((x) => ({ time: x.date, value: x.value }));
     return [
       // 两轮共用 ① 时同一天会有两个分型标签,照留(同原固定面板):箭头由宿主上的 markers 插件画,同一时间多个标记没问题
