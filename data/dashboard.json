@@ -330,6 +330,135 @@
           ]
         },
         {
+          "id": "demand",
+          "label": "企业需求",
+          "blocks": [
+            {
+              "id": "ramp-adoption",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "Ramp 企业 AI 采用率",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "rampAiAdoption",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "总体 (%)"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "rampAiOpenai",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "OpenAI (%)"
+                      },
+                      {
+                        "id": "l3",
+                        "series": "rampAiAnthropic",
+                        "scale": "right",
+                        "color": "#f97316",
+                        "title": "Anthropic (%)"
+                      },
+                      {
+                        "id": "l4",
+                        "series": "rampAiXai",
+                        "scale": "right",
+                        "color": "#a3a3a3",
+                        "title": "xAI (%)"
+                      }
+                    ],
+                    "desc": "定义:当月至少有一笔 AI 付款的企业占比(%)。只看付没付、不看金额。\n读法:看的是 AI 在企业里铺开的广度;各厂商线看谁在抢客户。\n\n⚠️ 样本是 Ramp 平台 8.5 万+ 美国企业(卡 / 发票 / ACH 付款,按商户名与收据认 AI 供应商),客户偏科技 → 水平偏高;免费工具与员工个人账号不算 → 又偏低。看趋势别抠水平。\n数据:FRED RAMPAIALL / RAMPAIOPENAI / RAMPAIANTHROPIC / RAMPAIXAI,月频、约次月中旬发,2023-07 起;会回补改写历史。"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ramp-tokens",
+              "kind": "chart",
+              "doc": {
+                "v": 1,
+                "title": "Ramp 企业 token 支出 / 用量",
+                "panes": [
+                  {
+                    "id": "p1",
+                    "stretch": 2,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right",
+                        "log": true
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l1",
+                        "series": "rampTokenSpend4w",
+                        "scale": "right",
+                        "color": "#f97316",
+                        "title": "支出指数 4 周均"
+                      },
+                      {
+                        "id": "l2",
+                        "series": "rampTokenVolume4w",
+                        "scale": "right",
+                        "color": "#38bdf8",
+                        "title": "用量指数 4 周均"
+                      }
+                    ],
+                    "desc": "定义:接了 Ramp「AI Token Spend Management」的企业,每周 token 支出 / 用量指数(各厂商相加),画 4 周均;点标周五(周六 ~ 周五一周)。只有指数没有金额。\n读法:用量涨得比支出快 = 单价在降;两条一起放缓才是需求降温。\n\n⚠️ 2025-01 → 2026-12 涨约 30 倍,混着接入企业变多(对数轴),看斜率别看水平。样本只是接了这个产品的企业,Ramp 自陈不代表平台整体 AI 支出。\n数据:Ramp 官网 tokenomics 图表接口,周频、约 6 天后上页面,2025-01 起;会回补改写历史。"
+                  },
+                  {
+                    "id": "p2",
+                    "stretch": 1,
+                    "scales": [
+                      {
+                        "id": "right",
+                        "side": "right"
+                      }
+                    ],
+                    "layers": [
+                      {
+                        "id": "l3",
+                        "series": "rampTokenShareAnthropic",
+                        "scale": "right",
+                        "color": "#f97316",
+                        "title": "Anthropic 份额 (%)"
+                      },
+                      {
+                        "id": "l4",
+                        "series": "rampTokenShareOpenai",
+                        "scale": "right",
+                        "color": "#22c55e",
+                        "title": "OpenAI 份额 (%)"
+                      },
+                      {
+                        "id": "l5",
+                        "series": "rampTokenShareGoogle",
+                        "scale": "right",
+                        "color": "#eab308",
+                        "title": "Google 份额 (%)"
+                      }
+                    ],
+                    "desc": "定义:各厂商 token 支出指数 ÷ 合计(%),同一批企业里的 API 支出份额。\n⚠️ 样本口径同上图;直连之外含 GCP / AWS / Azure 与部分路由商的账单。"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "compute",
           "label": "算力价格",
           "blocks": [
