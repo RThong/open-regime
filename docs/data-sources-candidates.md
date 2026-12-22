@@ -1,6 +1,6 @@
 # 候选数据源清单 —— 查过能用、还没接
 
-> 配套：已接的源见 `AGENTS.md` 的「取数方式总览」；**查过确认没有的**见 `AGENTS.md` 的
+> 配套：已接的源见 `docs/data-sources.md` 的「取数方式总览」；**查过确认没有的**见 `docs/data-sources.md` 的
 > 「查过、确认没有的」——先读那一节，能省掉重复调研。
 > 本文只放**实际访问 / 下载验证过**的候选。未验的线索单独放在文末 §4，别混。
 >
@@ -39,7 +39,7 @@ EIA 那约 250 个模型是 API v2 的机械镜像，按「任意 v2 序列」�
 选源时按三个轴看，成本从低到高：
 
 1. **依赖档位** —— 零依赖 / `fflate`(已有) / SheetJS(未加) / `word-extractor`(未加)。
-   档位定义见 `AGENTS.md` 的「依赖档位」。**`.xlsx` 和 `.xls` 是两种格式，别混。**
+   档位定义见 `docs/data-sources.md` 的「依赖档位」。**`.xlsx` 和 `.xls` 是两种格式，别混。**
 2. **可回填性** —— 能回填全历史 → 读时现拉零存储；滚动窗口 / 当天快照 → 必须 daily job 落库。
 3. **频率** —— 日 / 周 / 月 / 季。季频序列放进日频面板要显式标注（见 `rates-decomposition-handoff.md` §3 ④）。
 
@@ -84,7 +84,7 @@ DATE  ACMY01..ACMY10 (fitted yields)  ACMTP01..ACMTP10 (期限溢价)  ACMRNY01.
 
 ### 1.1 DTCC 单名 CDS 成交 → 回填 ICE 那几家的历史 —— ✅ **已接（2026-11-13）**
 
-落点：`fetchers/dtccCds.ts`（解析）+ `analytics/cdsTrades.ts`（定价）+ `jobs/dtccCdsSnapshot.ts --backfill`，读时在 `routes/yieldCurve.ts` 接到 ICE 前面，见 `AGENTS.md` 取数总览 DTCC 行。下面是接入前的调研与核对记录。
+落点：`fetchers/dtccCds.ts`（解析）+ `analytics/cdsTrades.ts`（定价）+ `jobs/dtccCdsSnapshot.ts --backfill`，读时在 `routes/yieldCurve.ts` 接到 ICE 前面，见 `docs/data-sources.md` 取数总览 DTCC 行。下面是接入前的调研与核对记录。
 
 **为什么量大**：多德-弗兰克法案要求有美国人一方的掉期都要上报并公开披露，单名 CDS 归 SEC（Reg SBSR，2021 起）。
 所以美国大公司的 CDS 成交基本全在里面，不是抽样。
@@ -179,7 +179,7 @@ DATE  ACMY01..ACMY10 (fitted yields)  ACMTP01..ACMTP10 (期限溢价)  ACMRNY01.
 
 ---
 
-### ✅ 1.2 CDS 指数：ICE 结算价 + DTCC CFTC 信用文件（2026-11-13 实测，2026-11-14 已接 CDX 北美 IG / HY，见 AGENTS.md ICE / DTCC 行）
+### ✅ 1.2 CDS 指数：ICE 结算价 + DTCC CFTC 信用文件（2026-11-13 实测，2026-11-14 已接 CDX 北美 IG / HY，见 docs/data-sources.md ICE / DTCC 行）
 
 OpenBB 的 `cftc/models/cds_index_trades.py` 读的是 DTCC 的 **CFTC 信用文件**（指数归 CFTC 管，单名归 SEC，所以和软银那条是同一家的两份文件）。
 顺着查到 ICE 也有指数结算价端点，和单名那个是同门。
@@ -200,7 +200,7 @@ OpenBB 的 `cftc/models/cds_index_trades.py` 读的是 DTCC 的 **CFTC 信用文
 | iTraxx Europe S46 5Y | 101.92 | 59.3bp（332 笔） |
 | iTraxx Crossover S46 5Y | 108.95 | 291bp（295 笔） |
 
-**补的空白**：信用 tab 只有现货债券的 ICE BofA 利差（FRED 只留滚动 3 年，见 `AGENTS.md`）。CDX 是场内交易的信用指标，可以和现货利差对照，且不受 FRED 截断影响。
+**补的空白**：信用 tab 只有现货债券的 ICE BofA 利差（FRED 只留滚动 3 年，见 `docs/data-sources.md`）。CDX 是场内交易的信用指标，可以和现货利差对照，且不受 FRED 截断影响。
 
 ⚠️ 接的时候要处理的：
 
@@ -215,7 +215,7 @@ OpenBB 的 `cftc/models/cds_index_trades.py` 读的是 DTCC 的 **CFTC 信用文
 
 ### 1.3 DTCC 利率文件里的美元产品：会议日远期 OIS + 零息通胀掉期（2026-11-13 实测）
 
-> **2026-11-14 结论**：✅ **只接零息通胀掉期 1Y / 2Y**（`fetchers/dtccZcis` + daily `dtcc_zcis`，见 `AGENTS.md`）。
+> **2026-11-14 结论**：✅ **只接零息通胀掉期 1Y / 2Y**（`fetchers/dtccZcis` + daily `dtcc_zcis`，见 `docs/data-sources.md`）。
 > ❌ **会议日远期 OIS 不接**：Eris 的 SOFR OIS（24 档含短端）已在库，`oisHikes` 就是用它算的，DTCC 只是同一种产品换个源；
 > 唯一独有的「逐次会议拆法」2026-07 删 Fed 路径时已判为不值得（见利率线的取舍记录）。
 > ZCIS 不用克利夫兰联储 `EXPINF1YR` 等代替：那是月频模型估计（含调查、扣风险溢价），2026-11 读数 3.04% 对掉期 2.11%，不是同一个量。
@@ -250,7 +250,7 @@ OpenBB 的 `cftc/models/cds_index_trades.py` 读的是 DTCC 的 **CFTC 信用文
 
 ### 1.4 CBOE 延迟期权链 → 已替换 moomoo（2026-11-13 实测，2026-11-30 切主源）
 
-> **2026-11-30 已切主源**（daily `options` 分组，见 `AGENTS.md`「CBOE 延迟期权链」段与 `docs/options-cboe-switch.md`），OpenD / `moomoo-api` 已去掉。
+> **2026-11-30 已切主源**（daily `options` 分组，见 `docs/data-sources.md`「CBOE 延迟期权链」段与 `docs/options-cboe-switch.md`），OpenD / `moomoo-api` 已去掉。
 > 2026-11-14 时的进展：并行试跑（daily `options_cboe`），约 5 个交易日对照后切。
 > 同日逐合约核对后发现下表里的差异**是 moomoo 的问题，不是 CBOE 的**：
 > - **TLT**：两边报价、OI 完全相同，CBOE 计入分红、moomoo 不计 → moomoo 的 skew 系统性高约 2pp。历史已重算（11-13：0.30 对 CBOE 0.38）
@@ -364,7 +364,7 @@ Oracle 2031 年到期那只对 5Y 美债的利差，与 ICE CDS 在 77 天里**�
 | ❌ BTC 永续资金费率(2026-11-15 评估后不做:换 Binance U 本位 `BTCUSDT`(2019-09 起,日本 IP 可用)实做过一版又撤了。**2023 年后两端都没有择时价值**:7 日均线 < 0 之后 90 天 BTC 中位 −7.8%、原始值 < −0.01 之后 −9.5%(2019~2022 同条件是 +17.6%),2023 起 10 次 90 日新低当天费率几乎都是正的;> 0.1 之后 90 天 +3.6%,不如基准 +6.8%。换 3 日均线 / 原始值一样。参照站也说它是「同步指标、不预测方向」。改做了 BRK 的 MVRV / AVIV) | `deribit.com/api/v2/public/get_funding_rate_history?instrument_name=BTC-PERPETUAL&start_timestamp=&end_timestamp=` | 每小时一点，至少 2019-06 起；单次最多 744 行要翻页 | 零 | Deribit 是小交易所，代表性有限 |
 | 一级交易商美债分期限净头寸 | `markets.newyorkfed.org/api/pd/get/{PDPOSGSC-G7L11,G11L21,G21,PDPOSGS-B}.json` | 每周三时点，最新 2026-11-04（滞后 8 天），2013-04 起 | 零 | 11Y 以上两档 2022-01 才有（期限档重新划分过） |
 | VX 曲线每日校验探针 | `www.cboe.com/us/futures/market_statistics/settlement/csv?dt=YYYY-MM-DD` | 1.7KB；和库里 `VX:*` 精确到 4 位小数一致；旧日期（2025-06-02）只回表头 | 零 | 周度 VX 的值等于下个月度合约（占位数，别用）；同文件有 IBHY / IBIG 信用期货 |
-| ✅ 美元/日元隐含波动率(2026-11-15 再查:CBOE 无现成指数(`JYVIX` 等 403)、Yahoo / CME CVOL 拿不到;FXY 期权平值价差 20~100%+、IV 在 6~10% 乱跳不能用;DTCC 仍是唯一真市场源,11-13 文件 USD/JPY 普通期权约 530 笔、20~40 天到期约 160 笔,但没有成交时刻的即期价、只有约 2 年(不含 2024-08)。**先接了已实现波动率** `usdjpyRv21`(「日本 › 日元」第二格);✅ 同日又接了 DTCC 反推的隐含 `usdjpyIv1m`(看涨看跌中位平均抵消汇率误差,见 AGENTS.md DTCC 外汇行),叠在同一格。⚠️ 「DTCC 是唯一真市场源」那次只查了接口 / 指数,漏了券商每日公布页 → 2026-12-15 按「这个数今天是多少」再搜,✅ 接了盛宝报价页(平值 1w~1y + 25Δ 风险逆转,见 AGENTS.md 盛宝行),其余候选与排除理由见 AGENTS.md「查过、确认没有的」) | DTCC CFTC 辖区的外汇期权成交（OpenBB `cftc/models/fx_option_trades.py`、`fx_implied_vol.py`） | 11-12 普通期权 536 笔（11~45 天到期 276 笔）；期权费、行权价、到期日齐全；有的打包成交直接报波动率 | `fflate` | 要自己反推隐含波动率、还要即期价，工作量大；部分未验 |
+| ✅ 美元/日元隐含波动率(2026-11-15 再查:CBOE 无现成指数(`JYVIX` 等 403)、Yahoo / CME CVOL 拿不到;FXY 期权平值价差 20~100%+、IV 在 6~10% 乱跳不能用;DTCC 仍是唯一真市场源,11-13 文件 USD/JPY 普通期权约 530 笔、20~40 天到期约 160 笔,但没有成交时刻的即期价、只有约 2 年(不含 2024-08)。**先接了已实现波动率** `usdjpyRv21`(「日本 › 日元」第二格);✅ 同日又接了 DTCC 反推的隐含 `usdjpyIv1m`(看涨看跌中位平均抵消汇率误差,见 docs/data-sources.md DTCC 外汇行),叠在同一格。⚠️ 「DTCC 是唯一真市场源」那次只查了接口 / 指数,漏了券商每日公布页 → 2026-12-15 按「这个数今天是多少」再搜,✅ 接了盛宝报价页(平值 1w~1y + 25Δ 风险逆转,见 docs/data-sources.md 盛宝行),其余候选与排除理由见 docs/data-sources.md「查过、确认没有的」) | DTCC CFTC 辖区的外汇期权成交（OpenBB `cftc/models/fx_option_trades.py`、`fx_implied_vol.py`） | 11-12 普通期权 536 笔（11~45 天到期 276 笔）；期权费、行权价、到期日齐全；有的打包成交直接报波动率 | `fflate` | 要自己反推隐含波动率、还要即期价，工作量大；部分未验 |
 | 堪萨斯城联储 r\* | `kcresearch-share.kansascityfed.org/kc-mbnr/KCFed_ModelBased_Rstar_Ustar.csv` | 月频，最新 2026-09：1.46%，区间 −0.35~2.54 | 零 | 可当 HLW 对照；区间太宽 |
 | 堪萨斯城联储 RORO 风险偏好指数 | `kcresearch-share.kansascityfed.org/kc-roro/roro_daily.csv` | 日频，到 11-11 | 零 | 和我们自己的 regime 面板重叠 |
 | 克利夫兰联储 CPI 临近预测 | `clevelandfed.org/-/media/files/webcharts/inflationnowcasting/nowcast_month.json` | 200，7.7MB | 零 | 太胖 |
@@ -372,7 +372,7 @@ Oracle 2031 年到期那只对 5Y 美债的利差，与 ICE CDS 在 77 天里**�
 
 ---
 
-### ✅ 1.9 CBOE VIX Decomposition：SPX 30 天恒定期限 IV 曲线（2026-11-20 实测，同日已接：`spxPutIv25` / `spxCallIv25` / `spxSkew25`，2026-11-20 对照后替换「期权 › SPY」的 25Δ 两格、SPY 停抓链（结果见 ROADMAP）；见 AGENTS.md「CBOE VIX 分解」行）
+### ✅ 1.9 CBOE VIX Decomposition：SPX 30 天恒定期限 IV 曲线（2026-11-20 实测，同日已接：`spxPutIv25` / `spxCallIv25` / `spxSkew25`，2026-11-20 对照后替换「期权 › SPY」的 25Δ 两格、SPY 停抓链（结果见 ROADMAP）；见 docs/data-sources.md「CBOE VIX 分解」行）
 
 > 来由：CBOE 延迟期权链 2026-11-19 起被 Cloudflare 拦（见 §1.4、`docs/options-cboe-switch.md`），翻同期受影响的 GitHub 项目时在
 > [wnsdudkk-ux/cboe_data](https://github.com/wnsdudkk-ux/cboe_data) 的 `vix_decomp.py` 里看到。它是官网「VIX Decomposition」工具页背后的接口，**同样没有文档**。
@@ -390,7 +390,7 @@ Oracle 2031 年到期那只对 5Y 美债的利差，与 ICE CDS 在 77 天里**�
 **能补什么**：股指 25Δ skew 多一个 CBOE 自己算好的来源，而且是恒定 30 天（我们现在按「约 30 天那个到期日」选，DTE 会跳）；能回填约 3 年历史。
 **补不了什么**：只有 SPX，没有 VIX 期权（VIX 25Δ 仍没有来源）、没有 ETF。
 **风险**：和 delayed_quotes 一样是工具页背后的无文档接口，CBOE 收紧时可能一起被拦；Actions 云 IP 能不能拉未测。
-**落地方式（若做）**：要逐日请求、源头可能被拦 → 按 AGENTS.md「要逐日抓的才落库」落库：daily 每天请求「上一交易日 + 当天」一对存当天曲线的 25Δ 两点（或整条曲线），`--backfill` 从 2022-09 逐日拉（每次返回两天，约 800 次，间隔 0.3 秒约 5 分钟）。约 2~3 小时（fetcher + job + 回填 + 面板一格）。
+**落地方式（若做）**：要逐日请求、源头可能被拦 → 按 docs/data-sources.md「要逐日抓的才落库」落库：daily 每天请求「上一交易日 + 当天」一对存当天曲线的 25Δ 两点（或整条曲线），`--backfill` 从 2022-09 逐日拉（每次返回两天，约 800 次，间隔 0.3 秒约 5 分钟）。约 2~3 小时（fetcher + job + 回填 + 面板一格）。
 
 ### 1.10 同批翻到的其余候选（2026-11-20 实测，低优先）
 
@@ -442,7 +442,7 @@ curl -s --compressed "https://stockcharts.com/j-sum/sum?cmd=symsum&symbol=%21NAA
 
 > 能源页已有价格、裂解、炼厂与成品油库存,油价眼下由霍尔木兹海峡主导(那格已接);原油库存多一条线不改变对油市的判断。SPR 是政策性放储 / 回补,不是市场信号。下面的接入细节保留,真要接时只是加两个 series_id。
 
-配套：已接的八条 EIA 周度实物序列见 `AGENTS.md` 取数总览的 EIA 行 + `DATA_SOURCES.md` 的「能源实物面」。
+配套：已接的八条 EIA 周度实物序列见 `docs/data-sources.md` 取数总览的 EIA 行 + `DATA_SOURCES.md` 的「能源实物面」。
 端点、鉴权、三个坑都已验证并落地在 `fetchers/eia.ts`，接这两条**只是加两个 series_id**，没有新的调研成本。
 
 | | |
@@ -509,7 +509,7 @@ curl -s --compressed "https://stockcharts.com/j-sum/sum?cmd=symsum&symbol=%21NAA
 > 美元那边短端常年差 10~20bp（美债 − Eris OIS），是因为美国国库券供给 / 流动性扭曲，日本不存在这层。
 
 线索来自 OpenBB（`openbb_platform/providers/cftc/`，Apache-2.0，名字叫 cftc，实际是 DTCC 的 PPD）。
-补的是 `AGENTS.md`「查过、确认没有的」里「日元 OIS 曲线」那一格：JSCC 不发利率这条结论仍成立，
+补的是 `docs/data-sources.md`「查过、确认没有的」里「日元 OIS 曲线」那一格：JSCC 不发利率这条结论仍成立，
 但 **CFTC Part 43 要求掉期成交实时公开披露**，日元 OIS 的成交价就在这里。
 
 | | |
@@ -542,7 +542,7 @@ curl -s --compressed "https://stockcharts.com/j-sum/sum?cmd=symsum&symbol=%21NAA
 3. 只覆盖**向美国 SDR 报告的成交**（有美国人一方），不是全市场。量够用，但个别期限某天可能为空
 4. 2026-11-11（美国退伍军人节）全币种只有 1.2 万行，美国假日数据会变稀
 
-> ✅ SEC 辖区那份(单名 CDS)**已接软银 5Y**(2026-11-13,见 `AGENTS.md` 取数总览 DTCC 行);本节的日元 OIS **评估后不接**（见本节开头）。
+> ✅ SEC 辖区那份(单名 CDS)**已接软银 5Y**(2026-11-13,见 `docs/data-sources.md` 取数总览 DTCC 行);本节的日元 OIS **评估后不接**（见本节开头）。
 
 同一份数据里还有（2026-11-13 已实测，见 §1）：USD 会议日远期 OIS 与零息通胀掉期（§1.3）、
 CDS 指数成交（另一个文件 `CFTC_CUMULATIVE_CREDITS_*`，§1.2）、FX 期权成交（§1.8，只核了字段和笔数）。
@@ -599,7 +599,7 @@ TK99F0000206HCQ00000   ５年後
 | 3年後 | 2.3 | 2.2 | 2.4 | 2.5 | **2.6** |
 | 5年後 | 2.1 | 2.1 | 2.3 | 2.4 | **2.6** |
 
-**补的空白**：日本 BEI 造不出来（见 `AGENTS.md`「查过、确认没有的」），这是最接近的替代。（2026-11-21 起已有市场口径的 10Y BEI `jpBei10`，JSDA 价格倒推，见 AGENTS.md「JSDA + BB」行；这条调查仍是唯一的 1 / 5 年预期。）
+**补的空白**：日本 BEI 造不出来（见 `docs/data-sources.md`「查过、确认没有的」），这是最接近的替代。（2026-11-21 起已有市场口径的 10Y BEI `jpBei10`，JSDA 价格倒推，见 docs/data-sources.md「JSDA + BB」行；这条调查仍是唯一的 1 / 5 年预期。）
 当前读数在讲一件事：**5 年後从 2.1 爬到 2.6，且长端涨得比短端快 = 长期通胀锚在上移。**
 
 ⚠️ **是调查不是市场定价** —— 无风险溢价、不可套利、季频、滞后。和 `t5yifr` 不同级，
@@ -631,7 +631,7 @@ DB 名对照在官方手册 `https://www.stat-search.boj.or.jp/info/api_manual.p
 ### 2.4 ~~JSCC 日元 IRS 结算利率~~ —— ❌ 已撤出（2026-09-25）
 
 原描述是错的：`irs_toukei_nitiji_{YYYYMMDD}.xlsx` 是**清算统计**（债务负担件数 / 金额，按 0-2Y / 2-5Y /
-5-10Y / 10-30Y / 30+Y 分组），**没有利率，不是 OIS 曲线**；且只挂当天一份。已挪到 `AGENTS.md`
+5-10Y / 10-30Y / 30+Y 分组），**没有利率，不是 OIS 曲线**；且只挂当天一份。已挪到 `docs/data-sources.md`
 「查过、确认没有的」。
 
 ### ❌ 2.5 JSDA 公社債店頭売買参考統計値 —— 评估后不做（2026-11-14）
@@ -649,7 +649,7 @@ DB 名对照在官方手册 `https://www.stat-search.boj.or.jp/info/api_manual.p
 普通事業債 / 社債有明确收益率列，**不涉及物価連動国債那个选券难题**。
 
 ⚠️ 里面的物価連動国債只有 10 只，且**是价格不是收益率**——想做日本 BEI 仍然要自己定价，见
-`AGENTS.md`「查过、确认没有的」。（✅ 2026-11-21 已自己定价接上 10Y 实际利率 / BEI，见 AGENTS.md「JSDA + BB」行；本条的信用利差部分仍不做。）
+`docs/data-sources.md`「查过、确认没有的」。（✅ 2026-11-21 已自己定价接上 10Y 实际利率 / BEI，见 docs/data-sources.md「JSDA + BB」行；本条的信用利差部分仍不做。）
 
 ### ✅ 2.6 内閣府 景気動向指数 —— 已接（2026-11-15：`jpCiLeading` / `jpCiCoincident`，「日本 › 景气」，用 SheetJS 读长期系列 xlsx，见 `fetchers/cabinetCi`）
 
@@ -673,14 +673,14 @@ CI / DI 的**先行指数**，日本景气拐点的标准判据。
 
 ---
 
-### ✅ 2.8 JPX 信用取引現在高（日本版融资余额）—— 已接（2026-11-15：`jpMarginBuyYoy`，「信用 › 杠杆」第二格，加了 SheetJS 读 `.xls` 全历史，见 `fetchers/jpxMargin` 与 AGENTS.md）
+### ✅ 2.8 JPX 信用取引現在高（日本版融资余额）—— 已接（2026-11-15：`jpMarginBuyYoy`，「信用 › 杠杆」第二格，加了 SheetJS 读 `.xls` 全历史，见 `fetchers/jpxMargin` 与 docs/data-sources.md）
 
 > 2026-11-14 先判不做，次日用户要求全网系统查后改接：`.xls` 解开实为 2002-08 起 1228 周全历史，三份官方文件重叠周逐周一致。J-Quants（信用残只在 Standard 付费档且是个股）、第三方站（最多约 2 年、要抓网页）、日证金（转融通口径、3 年）都不如它。下面是当初的实测记录。
 
 实测（`www.jpx.co.jp/markets/statistics-equities/margin/`，要浏览器 UA）：
 - **周度 `.xlsx` 只留约 5 周**：`04.html` 列的 `tvdivq0000001rk9-att/{YYYYMMDD}_mtcurrent.xlsx` 能按日期构造，但 2026-01 起更早的全 404
 - 「過去推移表」(`05.html`) 的 `.xlsx`（`tvdivq0000015969.xlsx`）也只有最近 6 周；Q 列 = 合计买残金额（百万円），2026-10-30 约 6.5 兆円
-- 长历史只在同页两个 **BIFF8 `.xls`**（`{YYYYMMDD}_mtgk.xls` 171KB / `_mtsk.xls` 240KB，Code page 932）→ 要 SheetJS（见 `AGENTS.md` 依赖档位，npm 版有 CVE、走官方 CDN），**没解开验过历史从哪年起**
+- 长历史只在同页两个 **BIFF8 `.xls`**（`{YYYYMMDD}_mtgk.xls` 171KB / `_mtsk.xls` 240KB，Code page 932）→ 要 SheetJS（见 `docs/data-sources.md` 依赖档位，npm 版有 CVE、走官方 CDN），**没解开验过历史从哪年起**
 - 真要接：要么加 SheetJS 读 `.xls` 拿全历史，要么只拿周度 `.xlsx` 从今往后落库攒
 
 ## 3. 日本源的三个梯队（选型速查）
@@ -723,7 +723,7 @@ CI / DI 的**先行指数**，日本景气拐点的标准判据。
 2026-11-13 OpenBB 对照里**只读了代码、没下载验过**的（看描述判断不在现有视角内）：
 
 - 达拉斯联储：能源调查和页岩盈亏平衡价、DGEI、德州各项调查
-- 里士满联储：NEI、CFO 调查；明尼阿波利斯联储、波士顿联储全部；堪萨斯城联储 LMCI 和农业；芝加哥联储 BBKI / CARTS / ~~CFLMI~~（2026-11-15 已接,「宏观 › 就业」,见 AGENTS.md）/ CFNAI
+- 里士满联储：NEI、CFO 调查；明尼阿波利斯联储、波士顿联储全部；堪萨斯城联储 LMCI 和农业；芝加哥联储 BBKI / CARTS / ~~CFLMI~~（2026-11-15 已接,「宏观 › 就业」,见 docs/data-sources.md）/ CFNAI
 - 纽约联储：Business Leaders 调查、HHDC、市场预期调查 SME（按期发的 xlsx + PDF）、staff nowcast（OpenBB 用的 `.../NowCast/downloads/New-York-Fed-Staff-Nowcast_download_data` 没测）
 - 费城联储：ATSIX（下载了 1.1MB xlsx 但没解析）、Anxious、Livingston、partisan conflict
 - 美联储的货币市场基金、国际证券投资（EFA）
@@ -734,7 +734,7 @@ CI / DI 的**先行指数**，日本景气拐点的标准判据。
 
 ## 4.5 看过、判为不做（2026-11-13 OpenBB 对照）
 
-每条一句理由。成熟后可以并进 `AGENTS.md`「查过、确认没有的」。
+每条一句理由。成熟后可以并进 `docs/data-sources.md`「查过、确认没有的」。
 
 **和 FRED 同一天更新，换源没有时效增量**
 
@@ -781,15 +781,15 @@ CI / DI 的**先行指数**，日本景气拐点的标准判据。
 
 ## 4.6 OpenBB 对照中发现的坑（2026-11-13）
 
-> ✅ 2026-11-14：涉及已接源的（1、2、3、4、5、8、10）已并入 `AGENTS.md`；6、7、9 只关乎未接的源，留在这里，接的时候再搬。
+> ✅ 2026-11-14：涉及已接源的（1、2、3、4、5、8、10）已并入 `docs/data-sources.md`；6、7、9 只关乎未接的源，留在这里，接的时候再搬。
 
 1. **CBOE 换了下载域名**：`cdn.cboe.com` 对 `api/global/...`（`daily_prices` 和 `delayed_quotes`）307 跳到 `cdn-api.cboe.com`。
-   ✅ 已并入（2026-11-14）：`cboeIndex.ts` 与 AGENTS.md 已改新域名。⚠️ **VX 期货合约 CSV（`data/us/futures/...`）不跳转，且在 `cdn-api` 上回 403**，`cboeVx.ts` 保持旧域名。
+   ✅ 已并入（2026-11-14）：`cboeIndex.ts` 与 docs/data-sources.md 已改新域名。⚠️ **VX 期货合约 CSV（`data/us/futures/...`）不跳转，且在 `cdn-api` 上回 403**，`cboeVx.ts` 保持旧域名。
    另外 CBOE 不存在的代码回 **403 + XML（AccessDenied）**，不是 404
 2. **DTCC 保留期**：HEAD 对过期文件也回 200，真 GET 才回 403，判断可用性**必须 GET**（加 Range）。
    保留期按资产类别不同：利率文件最早约 2024-11-10（约 2.0 年），信用文件最早约 2024-09-02（约 2.2 年），中间有零星缺天
 3. **DTCC 成交的前端费含应计票息**，换算价格前要扣掉（单名 CDS 实测，见 §1.1 坑 1）；已上线的软银那条也受影响
-4. **DTCC 通胀掉期混着「老化」合约**：必须只收现货起息的（§1.3）。✅ 已并入（2026-11-14）：AGENTS.md DTCC 利率行、`fetchers/dtccZcis`（起息日下限也要卡）
+4. **DTCC 通胀掉期混着「老化」合约**：必须只收现货起息的（§1.3）。✅ 已并入（2026-11-14）：docs/data-sources.md DTCC 利率行、`fetchers/dtccZcis`（起息日下限也要卡）
 5. **EIA v2 单次最多返回 5000 行，超了不报警**：日频 `RWTC` 的 `total` 是 10292，只返回 5000。`offset` 参数有效，`start` 仍被忽略。
    现有周频序列约 1866 行不受影响，**将来接日频序列必须翻页**。另外 EIA 日频现货在美国联邦假日沿用前一天的值（11-11 等于 11-10）
 6. **GSCPI 官方下载名为 `.xlsx`，实际是 BIFF8 的 OLE 格式**，要 SheetJS；改走交互页那个 CSV（§1.8）
@@ -809,7 +809,7 @@ CI / DI 的**先行指数**，日本景气拐点的标准判据。
 - **FinMind 台股月营收**（`api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id=<代码>`，免 key，不带 key 超配额回 402）：一次给全历史（广达 2382 从 2002-02 起）。不接：只要台积电，而 `TWSE_TSM_REV_M` 已经 2014-12 起逐月不缺（TWSE 续新月份、6-K 补历史），FinMind 只多 2014 年以前。⚠️ 要加别的台股公司时再看：TWSE `t187ap05_L` 本来就给全体上市公司最新一月，只缺历史，那时 FinMind 可当历史源（候选：纬颖 6669、广达 2382、台光电 2383；鸿海营收大头是 iPhone，不适合）
 - **Kalshi 预测市场**（`/series/{s}/markets/{t}/candlesticks?period_interval=1440`，免 key，有日 K）：`KXFED`（每次议息会议的利率档位）可对照 `oisHikes`，另有「当年衰退」合约（2025-07 起 506 根日 K）。不接：合约按年到期、没有连续序列，要自己滚动拼接；利率路径已有 SOFR OIS
 - **FINRA Reg SHO 每日空头成交**（`cdn.finra.org/equity/regsho/daily/CNMSshvol{YYYYMMDD}.txt`，免 key，合并口径约 2018-08 起，更早回 403）：不接：混着做市商为提供流动性做的卖空，不等于看空仓位，噪音大
-- **500.farm（Vast.ai GPU 租金中位 + 出租率）**：H100 2024-01 起全段，唯一能回填长历史的 GPU 租金源；不接，GPU 租赁价只留 Ornn 一个源（见 AGENTS.md「查过、确认没有的」GPU 一行）
+- **500.farm（Vast.ai GPU 租金中位 + 出租率）**：H100 2024-01 起全段，唯一能回填长历史的 GPU 租金源；不接，GPU 租赁价只留 Ornn 一个源（见 docs/data-sources.md「查过、确认没有的」GPU 一行）
 - **DRAM 现货**：它用的是 GitHub 上一个 0 star 的个人仓库，转录 DRAMeXchange，2026-05 才开始；ddr4 那个仓库已 404。不可靠
 
 ---

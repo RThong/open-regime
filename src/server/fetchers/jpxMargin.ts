@@ -8,7 +8,7 @@ import { fetchWithTimeout } from './http';
 //   ③ 04.html 每周的 `{日期}_mtcurrent.xlsx`:最近约 5 周(更早的 404)
 // 文件名带更新日、旧版会被删,所以先抓页面找当前链接,不拼 URL。三者重叠周 2026-11 实测逐周完全一致。
 // ⚠️ 2013-07-12 申込分之前是东京 + 大阪 + 名古屋三市场,之后是东京 + 名古屋(大阪现货并入东京),覆盖范围实际连续。
-// ⚠️ `.xls` 是 BIFF8,fflate 解不了 → 用 SheetJS(官方 CDN 版,见 AGENTS.md 依赖档位);`.xlsx` 也一并用它读,省得两套解析。
+// ⚠️ `.xls` 是 BIFF8,fflate 解不了 → 用 SheetJS(官方 CDN 版,见 docs/data-sources.md 依赖档位);`.xlsx` 也一并用它读,省得两套解析。
 const BASE = 'https://www.jpx.co.jp';
 const PAGE_HISTORY = `${BASE}/markets/statistics-equities/margin/05.html`;
 const PAGE_WEEKLY = `${BASE}/markets/statistics-equities/margin/04.html`;

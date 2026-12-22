@@ -176,7 +176,7 @@ export function createCboeOptionsClient(
       return snapshotOf(symbol, data, best);
     },
 
-    // 第二档:第一个 DTE ≥60 的标准月度(见 AGENTS.md「第二档到期日」),一次文件就有全部到期日,不用另查
+    // 第二档:第一个 DTE ≥60 的标准月度(见 docs/data-sources.md「第二档到期日」),一次文件就有全部到期日,不用另查
     async fetchMonthlyChain(symbol, minDte) {
       const data = await load(symbol);
       const kind = symbol === '.VIX' ? 'vix' : 'equity';

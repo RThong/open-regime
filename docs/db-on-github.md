@@ -9,7 +9,7 @@
   - `db.yml` + `db/`(`release.sh` 上传下载与轮转、`check.ts` 上传前校验):**唯一写库的地方**。每轮 checkout `open-regime` 的 main 最新代码 → 下最新库 → 跑 job(默认 `auto`:每天 `crypto` + `sec`,JST 周二~周六且 JST 7 点后另跑 `daily`;手动触发可指定)→ 校验 → 传回 `db` Release。所以改抓取逻辑照旧在本仓库改、推送,下一轮就用上。
   - `fetch.sh` + `data` 分支:快照存档,见下「存档层」。
 - **本机只读**:`scripts/pull-db.sh` 下最新那份(launchd `com.mtv.pull` 每小时 + 登录时跑,`bun run dev` 启动前也跑;只算醒着的时间,睡眠后最多晚 1 小时;公司那台不装 `com.mtv.pull`,只在 `bun run dev` 启动时拉,想看新数据就重启 dev,用户 2026-12-03 定)。`gh` 的活动账号要是 RThong,切到别的账号拉库会 404。
-  ⚠️ **库里只有落库的序列**:读时现拉的(FRED / EIA / e-Stat 等,见 AGENTS.md 取数总览)每台电脑都要在自己的 `.env` 配 key,没配就整条归 unavailable(2026-12-03 公司那台 `.env` 三个 key 为空,流动性 tab 全空;HY 利差能出是因为库里有镜像兜底)。**本机跑 `bun run job:*` / `--backfill` 只写本机副本**,等云上出了新附件、下一次拉库就被盖掉(本地 `-wal` 非空时拉库拒绝替换,先停 dev),只适合调试。
+  ⚠️ **库里只有落库的序列**:读时现拉的(FRED / EIA / e-Stat 等,见 docs/data-sources.md 取数总览)每台电脑都要在自己的 `.env` 配 key,没配就整条归 unavailable(2026-12-03 公司那台 `.env` 三个 key 为空,流动性 tab 全空;HY 利差能出是因为库里有镜像兜底)。**本机跑 `bun run job:*` / `--backfill` 只写本机副本**,等云上出了新附件、下一次拉库就被盖掉(本地 `-wal` 非空时拉库拒绝替换,先停 dev),只适合调试。
 
 ## 触发
 
@@ -37,7 +37,7 @@
 
 ## 存档层(`fetch.sh` + `data` 分支,长期保留)
 
-收盘后用几行 curl 把只有当天能拿、过后补不回的原始数据(CBOE 期权链、ICE CDS / CDX、MOVE、WSJ 市场日志、Deribit)存进 `data` 分支(只留 14 天),再触发 `db.yml`。job 先把存档导入库:期权(CBOE / Deribit)存档已覆盖的「标的 | 交易日」不再自己抓;ICE / MOVE / WSJ 导入后照常再自己抓一次(`fetchers/snapshotArchive`,AGENTS.md「CBOE 延迟期权链」一节)。
+收盘后用几行 curl 把只有当天能拿、过后补不回的原始数据(CBOE 期权链、ICE CDS / CDX、MOVE、WSJ 市场日志、Deribit)存进 `data` 分支(只留 14 天),再触发 `db.yml`。job 先把存档导入库:期权(CBOE / Deribit)存档已覆盖的「标的 | 交易日」不再自己抓;ICE / MOVE / WSJ 导入后照常再自己抓一次(`fetchers/snapshotArchive`,docs/data-sources.md「CBOE 延迟期权链」一节)。
 
 当初为本机时刻不定而建,搬库后 `db.yml` 本身就在收盘后跑,理论上可撤。**2026-12-03 定长期保留**:抓与写库分开,写库那套 TS 代码出 bug 或校验拦住上传时,那天的快照还在存档里,修好后下一轮自动补进库;撤掉要改触发链和各 job 读存档的路径,约半天,正常使用毫无变化。
 

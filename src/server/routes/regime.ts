@@ -360,7 +360,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     // 实际 GDP 环比年化(季频 %,BEA)。FRED 把季度记在季初(2026-07-01 = Q3),改落季末(fetchers/quarter 的约定):
     // 落季初会让读数比季度结束还早三个月出现在图上
     // Moody's 老牌 Aaa / Baa 公司债收益率(日频 %):两者均值当 AI 买方 WACC 的债务成本(五家评级在 AAA~BBB 之间)。
-    // 不用 ICE BofA A 档利差:FRED 只留 3 年,库里那段 2021-04 ~ 2023-11 缺(见 AGENTS.md FRED 行)
+    // 不用 ICE BofA A 档利差:FRED 只留 3 年,库里那段 2021-04 ~ 2023-11 缺(见 docs/data-sources.md FRED 行)
     daaa: fredSeries('DAAA'),
     dbaa: fredSeries('DBAA'),
     // Ramp AI Index 采用率(月频 %,2023-07 起):当月至少一笔 AI 付款(卡 / 发票 / ACH)的企业占比;Ramp 客户样本偏科技

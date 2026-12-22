@@ -57,7 +57,7 @@ const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   // DTCC 通胀掉期:一天不足 3 笔不出点,美国假日前后常连缺 2~3 天(两年回测最长 3)
   zcis1y: { rule: { late: 4, stale: 7 }, note: '成交少的日子不出点' },
   zcis2y: { rule: { late: 4, stale: 7 }, note: '成交少的日子不出点' },
-  // 中島上智的模型估计:发布 2~4 个月一次、不规律(判停更看 GitHub commit,见 AGENTS.md)
+  // 中島上智的模型估计:发布 2~4 个月一次、不规律(判停更看 GitHub commit,见 docs/data-sources.md)
   jpTp10Nakajima: { rule: { late: 70, stale: 110 }, note: '2~4 个月发一次' },
   jpExpShort10Nakajima: { rule: { late: 70, stale: 110 }, note: '2~4 个月发一次' },
   // IMF PortWatch 本身约滞后 5 天(AIS 推算后批量更新)
@@ -66,7 +66,7 @@ const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   // 持续申领比首次申领晚一周发(截至周六的那周,12 天后的周四才公布),点标周五 → 刚发布就落后 13 天、下次发布前到 20 天;
   // 周频默认 14 天算偏晚,每周有大半时间误报。假日顺延一天,留到 21 天
   continuingClaims: { rule: { late: 21, stale: 28 }, note: '比首次申领晚一周发,常落后 13~20 天' },
-  // BOJ 存量贷款约定利率滞后约 2 个月才发(AGENTS.md「日本银行 统计 API」)
+  // BOJ 存量贷款约定利率滞后约 2 个月才发(docs/data-sources.md「日本银行 统计 API」)
   jpLoanRateStock: { rule: { late: 130, stale: 160 }, note: '滞后约 2 个月发' },
   jpLoanDepositSpread: { rule: { late: 130, stale: 160 }, note: '跟存量贷款利率,滞后约 2 个月' },
   // KW 源(联储理事会)每周更新一次,周二前后补到上周五 → 更新前常落后 5~6 个工作日

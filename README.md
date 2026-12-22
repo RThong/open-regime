@@ -75,7 +75,7 @@ bun run db:migrate              # one-time (or skip: `bun run dev` pulls the ful
 
 CBOE option chains and Deribit need no key. The regime views
 need `FRED_API_KEY` and — for the refinery/inventory tab — `EIA_API_KEY` (both free, email
-signup); CBOE/CNN need nothing. See [AGENTS.md](AGENTS.md) for gotchas.
+signup); CBOE/CNN need nothing. See [docs/data-sources.md](docs/data-sources.md) for gotchas.
 
 ## Run the dashboard
 

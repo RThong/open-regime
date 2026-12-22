@@ -11,7 +11,7 @@
 > 已定要切(2026-11-21 用户拍板,最早约 11-27 验收通过后)。风险照记:`Referer` 是对方有意设的门槛,随时可能加码;加码后只剩放弃 CBOE 一条路(VIX 25Δ 没有来源;期权留 moomoo 在本机跑)。
 > Yahoo 期权链不能替代:没有希腊值,收盘后 IV 是占位值、买卖价 / OI 全 0(2026-11-20 实测)。
 > 原计划:并行试跑(2026-11-14 起),满 5 个交易日后验收与切换,约 2~3 小时。
-> 背景与核对结论:`AGENTS.md` 的 moomoo 段、`docs/data-sources-candidates.md` §1.4。
+> 背景与核对结论:`docs/data-sources.md` 的 moomoo 段、`docs/data-sources-candidates.md` §1.4。
 > 改本机定时任务(第 4、7 步)前先问用户。
 > ✅ ~~切换前先改代码~~ **2026-11-21 已补**:VIX 缺可用存档且本机不在收盘后、夜盘前时不抓(`jobs/cboeArchive` 的 `guardVixNightSession`),见第 3 步末。
 >

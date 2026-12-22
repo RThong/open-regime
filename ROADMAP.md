@@ -179,7 +179,7 @@ L0 数据         采集 · 调度 · 存储 · 新鲜度
 - 不需要：追求源的数量。
 
 本项目现状：这一层很强，不需要大改。
-- AGENTS.md 的取数总览表；job（daily / crypto / sec 三组）2026-12-02 起只在 GitHub Actions 上跑（`market-snapshots` 的 `db.yml`），本机只 pull 库（见 `docs/db-on-github.md`）。
+- docs/data-sources.md 的取数总览表；job（daily / crypto / sec 三组）2026-12-02 起只在 GitHub Actions 上跑（`market-snapshots` 的 `db.yml`），本机只 pull 库（见 `docs/db-on-github.md`）。
 - `job_run` 加核心与可选分组：可选源失败不拖垮整次运行。
 - 顶栏状态灯分绿、黄、红、灰四种；`DocChart`（固定面板）在数据沿用上次值时会提示。
 
@@ -191,7 +191,7 @@ TradingView：数据是平台提供的，个人项目借不了。
 
 提案
 - ~~**L0-1（P2）序列级新鲜度**~~ ✅ 已完成：侧栏「数据健康」页（`pages/health`），判定是纯函数 `shared/calc/freshness.ts`（L4 扫描直接复用）。没照搬参考站「当前不变段 > 历史最长不变段 × 1.5」（阶梯序列上不是漏报就是误报）—— 改为**日期为主**（按 `freq` 给偏晚 / 过期门槛，日频按工作日）+ **日频末尾 5 点完全相同 = 疑似填平**；例外（阶梯序列 `flatOk`、日本日频放宽、成交稀的放宽）在 `pages/health/overrides.ts`。2026-11-17 用全量库校准（两年每个工作日回测 385 条，误报 73 → 58，剩下的都是真缺数或历史遗留）。健康页数据经 swr 缓存，服务刚重启时第一次打开可能拿到旧快照而误报偏晚，刷新一次即可。
-- ~~**L0-2（P1）FRED 的 ICE BofA OAS 只剩约 3 年历史**~~ ✅ 已完成（7b1533d）：daily `credit_spread` 组每天把 HY + 13 条梯队全量镜像进 `market_series`，读时现拉优先、库兜底；旧段已从 Wayback Machine 存档补回到 1996-12-31，细节见 AGENTS.md 取数总览 FRED 行。
+- ~~**L0-2（P1）FRED 的 ICE BofA OAS 只剩约 3 年历史**~~ ✅ 已完成（7b1533d）：daily `credit_spread` 组每天把 HY + 13 条梯队全量镜像进 `market_series`，读时现拉优先、库兜底；旧段已从 Wayback Machine 存档补回到 1996-12-31，细节见 docs/data-sources.md 取数总览 FRED 行。
 - 数据源不主动扩张。按具体问题从 `docs/data-sources-candidates.md` 里取。分析参考站时识别出、但本项目还没有的源，按优先级是：DTS 日度 TGA、CFTC 全合约、美债拍卖尾部、AAII。
 
 ### L1 加工：注册表、对齐、派生、无前视
@@ -220,11 +220,11 @@ TradingView：Pine 是逐根 K 线执行的，天然不容易用到未来数据�
 - ~~**L1-1（P1）注册表统一**~~ ✅ 已完成（db37326）：`shared/seriesMeta.ts` 按 `Record<RegimeSeries, …>` 登记，漏登即编译错误；编辑器可搜全部自家序列 + Yahoo 动态（`yh:<代码>`）。
   已知限制：Yahoo 搜索只认英文名 / 代码；Yahoo 序列读时现拉、只在内存缓存不落库，Yahoo 挂了这些图层就空。
 - ~~L1-2（P1）无前视约定写进 `AGENTS.md`~~ ✅ 2026-11-30（「约定」一节「无前视」条）：派生序列只允许滚动窗口或扩张窗口；低频序列按发布日对齐；如果必须用全样本拟合，在序列描述里标明「会重算历史」。
-- L1-3（P2，未定做不做）数据源目录由代码生成：借鉴 Vibe-Research（2026-12-03 看过，它的 `CATALOG.md` 由脚本从 `registry.json` 生成、禁止手改）。现在一条序列的信息分在三处：`regimeSeries.ts`（名字）、`seriesMeta.ts`（名称 / 类别 / 频率 / 单位）、AGENTS.md 取数总览（源、落不落库、历史起点，和踩坑说明写在同一格），改源时容易漏改（换 Ornn 那次要手改 AGENTS.md 三处 + README，第一遍漏了 README 一行）。做法：
+- L1-3（P2，未定做不做）数据源目录由代码生成：借鉴 Vibe-Research（2026-12-03 看过，它的 `CATALOG.md` 由脚本从 `registry.json` 生成、禁止手改）。现在一条序列的信息分在三处：`regimeSeries.ts`（名字）、`seriesMeta.ts`（名称 / 类别 / 频率 / 单位）、docs/data-sources.md 取数总览（源、落不落库、历史起点，和踩坑说明写在同一格），改源时容易漏改（换 Ornn 那次要手改 AGENTS.md 三处 + README，第一遍漏了 README 一行）。做法：
   1. `SeriesMeta` 加 `source` 字段；落不落库不用另标，从 `regimeKeys.ts` 的 `JOB_WRITTEN_SERIES` 推出来。
   2. 脚本生成 `docs/series-catalog.md`（每条一行：id、名称、源、频率、落不落库），接进 `bun run check`，和代码对不上就失败。
-  3. AGENTS.md 只留每个源的接口地址和踩坑说明，删掉能生成的机械字段。
-  为什么暂不做：取数总览真正有价值的是踩坑说明，生成不了；能生成的字段在 fetcher 里也查得到、读错代价小；约 400 条序列逐条标 `source`，约 1~2 天。要是「改了代码、文档漏改」再出几次，再做最小版（只生成「序列 → 源 → 落不落库」清单，不动 AGENTS.md）。
+  3. docs/data-sources.md 只留每个源的接口地址和踩坑说明，删掉能生成的机械字段。
+  为什么暂不做：取数总览真正有价值的是踩坑说明，生成不了；能生成的字段在 fetcher 里也查得到、读错代价小；约 400 条序列逐条标 `source`，约 1~2 天。要是「改了代码、文档漏改」再出几次，再做最小版（只生成「序列 → 源 → 落不落库」清单，不动 docs/data-sources.md）。
 
 ### L2 表达：图表规格、渲染、同步、编辑器
 
