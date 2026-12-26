@@ -42,6 +42,8 @@ const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   repoStress: { flatOk: true },
   repoUsage: { flatOk: true, note: '平时多为 0' },
   weekendFlag: { flatOk: true },
+  // 纳指 100 只有约 100 只成分,行情好时常连着多天没有一只创 52 周新低
+  ndxNewLows52w: { flatOk: true, note: '行情好时常连着多天为 0' },
   oilRollCrack: { flatOk: true },
   oilRollBrentWti: { flatOk: true },
   // 拆借月均 − 存款挂牌:两腿都按月,日线上一个月内不变
