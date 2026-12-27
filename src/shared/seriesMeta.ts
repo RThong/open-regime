@@ -237,6 +237,20 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     unit: '$B',
     aliases: ['reinvestment', '再投资'],
   },
+  fedLongHoldings: {
+    label: '联储中长期国债 + MBS 持仓 (不含短债)',
+    category: '信用·流动性',
+    freq: '周',
+    unit: '$B',
+    aliases: ['qe', 'soma', 'mbs', '扩表'],
+  },
+  fedSecurities: {
+    label: '联储国债 + MBS 持仓合计',
+    category: '信用·流动性',
+    freq: '周',
+    unit: '$B',
+    aliases: ['qt', 'soma', '缩表'],
+  },
   tgaDaily: daily('信用·流动性', 'TGA 日度余额 (财政部 DTS)', '$B', ['tga', '财政部现金', 'dts']),
   repoUsage: daily('信用·流动性', '回购用量 (隔夜正回购全口径)', '$B', ['repo', 'srf']),
   repoStress: daily('信用·流动性', '回购压力 IORB − SOFR', '%'),
@@ -850,6 +864,8 @@ export const DERIVED: Partial<Record<RegimeSeries, 'calc' | 'server'>> = {
   spxMcClellan: 'server', // (上涨 − 下跌) / (上涨 + 下跌) × 1000 的 19 日 − 39 日 EMA
   ndxMcClellan: 'server',
   reserves: 'server', // 源是百万美元,÷1000 换成十亿美元(乘常数)
+  fedLongHoldings: 'server', // TREAST − WSHOBL + WSHOMCB,百万 → 十亿
+  fedSecurities: 'server', // TREAST + WSHOMCB,百万 → 十亿
   tgaDaily: 'server', // 同上(财政部 DTS,百万 → 十亿)
   initialClaims: 'server', // 人 → 千人,周六改标周五
   continuingClaims: 'server',

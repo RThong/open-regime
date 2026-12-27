@@ -42,6 +42,10 @@ export const REGIME_SERIES = [
   'rmpPlanned',
   'tsyReinvestPlanned',
   'repoUsage',
+  // 联储 SOMA 持仓(FRED,周三时点,十亿美元):中长期国债 + MBS(不含短债)/ 国债 + MBS 合计。
+  // 「流动性 · 边际」背景用:前者涨 = QE,后者降 = 缩表;RMP 只买短债,不进前者
+  'fedLongHoldings',
+  'fedSecurities',
   'wages',
   // 就业(「宏观 · 就业」):官方失业率 UNRATE(FRED)+ 芝加哥联储 CFLMI 三条(月频 %,日期 = 当月 1 日)
   'unrate',

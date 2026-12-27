@@ -1,301 +1,456 @@
-// 「流动性 › 边际」tab:顶部净分 6 格方块(一眼看现在)+ Q 水量 / G 分布 / P 水温三维当前表;
-// 图上净分走势 + 三条历史色带,底下一格 BTC 价格只作对照(不叠背景)。
-// 规格见 docs/liquidity-marginal-panel-handoff.md;判定都在 shared/indicators/liquidityMarginal,这里只取数和摆放。
-import { useMemo } from 'react';
-import type { Interval } from '../../hooks/interval';
+// 「流动性 › 边际」tab:一句话结论 + 边际(水温 / 分布离报紧线多远)+ 背景(联储 / 水量)+ 历史色带对照 BTC。
+// 规格见 docs/liquidity-marginal-panel-handoff.md §0;判定都在 shared/indicators/liquidityState,这里只取数和摆放。
+import { type ReactNode, useMemo, useState } from 'react';
+import { InfoTip } from '../../components/InfoTip';
 import { cn } from '../../lib/utils';
-import type { ChartDoc } from '../../views/chartDoc/chartDoc';
-import { DocChart } from '../../views/chartDoc/DocChart';
 import { requestKey, type SeriesRequest, useSeriesData } from '../../views/chartDoc/useSeriesData';
+import { LIQ, type LiqState } from '../../../shared/indicators/liquidityMarginal';
 import {
-  LIQ,
-  lastChange,
-  type LiqRow,
-  type LiqState,
-  liquidityMarginal,
-  netScore,
-  type ScoreStat,
-  scoreHistory,
-  weeksInNet,
-  weeksInState,
-} from '../../../shared/indicators/liquidityMarginal';
+  BG,
+  fedChange,
+  gEffect,
+  liqChanges,
+  type LiqWeek,
+  liquidityState,
+  repoSpike,
+  type Verdict,
+  verdict,
+  weeksSame,
+} from '../../../shared/indicators/liquidityState';
+import { changeText, DIM_NAME, FED_NAME, gStateText, gText, pText, waterText } from './labels';
+import { LiqHistory } from './LiqHistory';
 
-const SRC = 'reserves';
-const BTC = 'btc';
+const LEGS = {
+  fedLong: 'fedLongHoldings',
+  fedTotal: 'fedSecurities',
+  rrp: 'reverseRepo',
+  repo: 'repoUsage',
+  sofr: 'sofr',
+  iorb: 'iorb',
+  y1: 'ust1y',
+  y10: 'dgs10',
+  rmp: 'rmpPlanned',
+  btc: 'btc',
+} as const;
+type Leg = keyof typeof LEGS;
+type Point = { date: string; value: number };
 
-function bandLayer(id: string, indicator: 'liqQ' | 'liqG' | 'liqP', title: string) {
-  return {
-    id,
-    series: SRC,
-    scale: 'right',
-    color: '#737373',
-    title,
-    indicator: { id: indicator },
-  };
+const REQS: SeriesRequest[] = Object.values(LEGS).map((series) => ({ series, shift: 0, daily: true }));
+const SINCE = '2018-01-01';
+const DAY = 86_400_000;
+// 周三的数最晚周四出齐,下一个周三之后一天再更新:正常最多落后 8 天。联储持仓周四发、节假日会推到下周一
+const STALE_DAYS = { weekly: 9, fed: 14 };
+
+function useLiqData() {
+  const { points, isLoading, error } = useSeriesData(REQS, '1D');
+  // 各源先后到:第一次全部有了结果(成功或失败)才显示,免得把「还在加载」说成「没有数据」。
+  // 只升不降:接口失败后会自动重试,那时 isLoading 又变 true,不能把已出的页面打回加载中
+  const [ready, setReady] = useState(false);
+  if (!ready && !isLoading) setReady(true);
+
+  const data = useMemo(() => {
+    const leg = (k: Leg): Point[] =>
+      (points[requestKey({ series: LEGS[k], shift: 0, daily: true })] ?? []).map((p) => ({
+        date: p.time,
+        value: p.value,
+      }));
+    const x = {
+      fedLong: leg('fedLong'),
+      fedTotal: leg('fedTotal'),
+      rrp: leg('rrp'),
+      repo: leg('repo'),
+      sofr: leg('sofr'),
+      iorb: leg('iorb'),
+      y1: leg('y1'),
+      y10: leg('y10'),
+    };
+    const btc = leg('btc');
+    const fedDate = x.fedTotal.at(-1)?.date;
+    const today = new Date().toISOString().slice(0, 10);
+    const weeks = liquidityState(x)
+      .filter((w) => w.date >= SINCE)
+      .map((w) => ({ ...w, btc: btc.findLast((p) => p.date <= w.date)?.value }));
+
+    return {
+      weeks,
+      today,
+      fed: fedChange(x, fedDate ?? ''),
+      fedDate,
+      rrp: x.rrp.at(-1),
+      rmp: leg('rmp').findLast((p) => p.date <= today)?.value,
+      spike: repoSpike(x.repo, x.sofr, today),
+    };
+  }, [points]);
+
+  return { ...data, ready, error };
 }
-const STATE_NOTE = [
-  `整格背景 = 生效状态(新状态连续 ${LIQ.confirm} 周相同才生效),底部细带 = 本周原始信号;红 = 紧、灰 = 平、绿 = 松。`,
-  '按周(周三)判定,铺到之后各营业日。⚠️ 底色只在日线画。',
-].join('\n');
-
-export const LIQUIDITY_MARGINAL: ChartDoc = {
-  v: 1,
-  panes: [
-    {
-      id: 'net',
-      stretch: 0.7,
-      scales: [{ id: 'right', side: 'right' }],
-      layers: [{ id: 'ln', series: SRC, scale: 'right', color: '#737373', title: '净分', indicator: { id: 'liqNet' } }],
-      desc: [
-        '定义:净分 = Q、P 的生效状态(松 +1 / 紧 −1)+ G 只计紧(紧 −1,平 / 松都算 0),三维等权、不拟合权重,−3(三维都紧)… +2(Q、P 都松)。',
-        '为什么 G 不计松:准备金充裕时 SOFR 天然压在 IORB 下、没人借回购,G 判松不带信息(2019-04 起近一半的周判松);G 由紧恢复照样让净分 +1。G 色带照旧显示松。',
-        '看走势:往下 = 边际在收紧,往上 = 在放松。',
-        '',
-        '⚠️ 净分不等于双红:Q、G 紧而 P 松(降息 + 缩表,2025-09-17 ~ 10-08)净分只有 −1。双红看页头的「双红」标记,或三条色带是否同时变红。',
-        '⚠️ 2019-04 起(G 从这时才有;页头「历史同分」按 2018 起算,数字会略有出入)(BTC 13 周后中位 / 跌超 10% 占比):−2 −13% / 59%,−1 +2%,0 +13%,+1 +13%,+2 +35%。各档单调,有分量的是两维同紧(−2)。',
-        '⚠️ G 只计紧不是全面更好:2019 ~ 2021 灌水期 G 松确实对应 BTC 上涨,那几年旧口径(G 计松)表现更好;2022 起新口径更好。押的是「钱不富余」的环境。',
-        '⚠️ 2019 ~ 2021 灌水期这格解释不了 BTC(秩相关约 −0.1):钱多到溢出时三维都在报「够」,市场跟的是增量快慢与长端利率,不在这里。',
-        '−3 从没出现过。',
-      ].join('\n'),
-    },
-    {
-      id: 'q',
-      stretch: 0.6,
-      scales: [{ id: 'right', side: 'right' }],
-      layers: [bandLayer('lq', 'liqQ', 'Q 水量')],
-      desc: [
-        '定义:Q 水量 = 准备金 13 周变化(蓝线,十亿美元)在过去 156 周的 13 周变化里的分位。',
-        `分位 ≤ ${LIQ.qTight} = 紧,≥ ${LIQ.qLoose} = 松;要满 156 周历史才判。`,
-        STATE_NOTE,
-        '',
-        '⚠️ 持续缩量会被滚动分位读成「平」(2022-11 准备金 13 周仍降约 100–120B,已落在第 31 分位):平 ≠ 收紧结束,看蓝线的实际变化量。',
-        '⚠️ 季节性 TGA 回补没剔除(缴税日 / 季末)。',
-      ].join('\n'),
-    },
-    {
-      id: 'g',
-      stretch: 0.6,
-      scales: [{ id: 'right', side: 'right' }],
-      layers: [bandLayer('lg', 'liqG', 'G 分布')],
-      desc: [
-        '定义:G 分布 = 回购市场有没有咬人。紫线 = 近 10 个营业日里普通日的 SOFR−IORB 均值(bp),灰线 = 它前 250 个营业日的中位数(中枢)。',
-        `紧:近 10 个营业日里普通日有回购用量(≥ ${LIQ.gUse}B)≥ ${LIQ.gUseDays} 天,或均值高于中枢 > ${LIQ.gDev}bp;松:0 天有用量且均值低于中枢。`,
-        '特殊日(不算普通日):每月最后 2 个、第 1 个营业日,15 号起头 2 个营业日(含缴税日)。',
-        STATE_NOTE,
-        '',
-        '⚠️ 2019-04 起才有(SOFR 2018-04 起,中枢要 250 日)。2021-07-28 前 IORB 接的是同一利率的旧名 IOER;回购用量那时是联储主动投放、不是市场来借,不计,只按价差判。',
-        '⚠️ IOER 时代(2018-06 ~ 2021-06)联储做过 6 次技术性调整,每次让价差机械跳 5bp(正好是判紧门槛):2019-05、2019-09 两次下调把 G 往紧推,2020-01、2021-06 两次上调往松推;IORB 起没有过。',
-        '⚠️ 中枢会漂:持续高位后中枢被追上就不再报紧,所以两条线都看,别只看颜色。',
-      ].join('\n'),
-    },
-    {
-      id: 'p',
-      stretch: 0.6,
-      scales: [{ id: 'right', side: 'right' }],
-      layers: [bandLayer('lp', 'liqP', 'P 水温')],
-      desc: [
-        '定义:P 水温(付鹏口径)= 美债 1Y 定趋势,10Y−1Y 只作风味。橙线 = 1Y 20 个营业日变化,青线 = 10Y−1Y 20 日变化(bp)。',
-        `紧:1Y 上行 ≥ ${LIQ.pRate}bp(半次加息),或 1Y 没在降且 10Y−1Y 收窄 ≥ ${LIQ.pFlat}bp(熊平早期);松:1Y 下行 ≥ ${LIQ.pRate}bp。`,
-        STATE_NOTE,
-        '',
-        '⚠️ 熊平早期在 1Y 零附近会跳:由长端下行主导、短端刚跨过 0,别读成「短端趋势已确立」。',
-      ].join('\n'),
-    },
-    {
-      id: 'btc',
-      stretch: 1,
-      scales: [{ id: 'right', side: 'right', log: true }],
-      layers: [{ id: 'lb', series: BTC, scale: 'right', color: '#737373', title: 'BTC', render: { kind: 'line' } }],
-      desc: 'BTC 价格(对数轴),只作对照:看上面几条色带变化前后它怎么走。页头「历史同分」也是拿它算的。',
-    },
-  ],
-};
-
-// 表也按日线原始点算(和色带同一份数据、同一个函数),不随页头周期聚合
-const LEGS = { reserves: 'reserves', repo: 'repoUsage', sofr: 'sofr', iorb: 'iorb', y1: 'ust1y', y10: 'dgs10' };
-const REQS: SeriesRequest[] = [...Object.values(LEGS), BTC].map((series) => ({ series, shift: 0, daily: true }));
-
-const STATE_LABEL: Record<LiqState, { text: string; cls: string }> = {
-  [-1]: { text: '紧', cls: 'bg-red-500/20 text-red-400' },
-  0: { text: '平', cls: 'bg-neutral-500/20 text-neutral-300' },
-  1: { text: '松', cls: 'bg-green-500/20 text-green-400' },
-};
+type LiqData = ReturnType<typeof useLiqData>;
 
 function signed(x: number, digits = 0) {
-  return `${x > 0 ? '+' : ''}${x.toFixed(digits)}`;
+  const s = Math.abs(x).toFixed(digits);
+  return `${x > 0 ? '+' : x < 0 ? '−' : ''}${s}`;
 }
 
-function rawNote(x: { raw: LiqState; state: LiqState }) {
-  return x.raw === x.state ? '' : `本周原始:${STATE_LABEL[x.raw].text}(待确认)· `;
+// 十亿美元 → 亿美元
+function yi(x: number) {
+  return `${Math.round(x * 10).toLocaleString('en-US')} 亿`;
 }
 
-const EVIDENCE: Record<'q' | 'g' | 'p', (r: LiqRow) => string | undefined> = {
-  q: ({ q }) => q && `${rawNote(q)}13 周 Δ准备金 ${signed(q.d13)} 十亿(过去 156 周第 ${Math.round(q.pctl)} 分位)`,
-  g: ({ g }) =>
-    g &&
-    `${rawNote(g)}近 10 个营业日 ${g.nOrd} 个普通日,${g.nUse} 天用回购;SOFR−IORB 普通日均值 ${g.mean.toFixed(1)}bp,中枢 ${g.median.toFixed(1)}bp(偏离 ${signed(g.dev, 1)})`,
-  p: ({ p }) =>
-    p &&
-    `本周原始:${STATE_LABEL[p.raw].text}${p.flavor ? `(${p.flavor})` : ''}${p.raw === p.state ? '' : '(待确认)'} · 1Y 20 日 ${signed(p.chg)}bp,10Y−1Y ${signed(p.dsp)}bp`,
+function monthDay(d: string) {
+  return d.slice(5).replace('-', '/');
+}
+
+function daysSince(d: string, today: string) {
+  return Math.round((Date.parse(today) - Date.parse(d)) / DAY);
+}
+
+function span(weeks: number) {
+  return weeks >= 52
+    ? `约 ${Math.round(weeks / 52)} 年`
+    : weeks >= 9
+      ? `约 ${Math.round(weeks / 4.35)} 个月`
+      : `${weeks} 周`;
+}
+
+const VERDICT: Record<Verdict, { text: string; cls: string }> = {
+  unknown: { text: '判定不完整', cls: 'text-neutral-400' },
+  split: { text: '分化', cls: 'text-amber-400' },
+  veryTight: { text: '很紧', cls: 'text-red-400' },
+  tight: { text: '偏紧', cls: 'text-red-400' },
+  flat: { text: '平稳', cls: 'text-neutral-400' },
+  loose: { text: '偏松', cls: 'text-green-400' },
 };
 
-const DIMS = [
-  { dim: 'q', name: 'Q 水量' },
-  { dim: 'g', name: 'G 分布' },
-  { dim: 'p', name: 'P 水温' },
-] as const;
+const NOTE = [
+  '状态描述,不是买卖信号:2018 起按「偏紧就空仓」持有 BTC,年化和一直拿着打平,2022-07 以后明显更差(bun run backtest liqState,close / nextClose 两档都是)。',
+  '',
+  '【边际】每周三判一次,新状态连续 2 周相同才生效。',
+  `水温:1 年期美债 20 个交易日升 ≥ ${LIQ.pRate}bp = 紧、降 ≥ ${LIQ.pRate}bp = 松;或 1 年期没降、10Y−1Y 收窄 ≥ ${LIQ.pFlat}bp 也算紧。`,
+  `分布:近 ${LIQ.gDays} 个交易日(月末、月初、15 号起头两天不算)动用回购 ≥ ${LIQ.gUseDays} 天,或 SOFR−IORB 比自身前 ${LIQ.gMedian} 日中位数高 > ${LIQ.gDev}bp = 紧。水多时不计入。`,
+  '',
+  `【背景】连续 ${BG.confirm} 周相同才切换。`,
+  `联储(用上一个周三已发布的持仓):中长期国债 + MBS 13 周增 ≥ ${yi(BG.qe)} = QE;国债 + MBS 合计 13 周降 ≥ ${yi(-BG.qt)} = 缩表;其余 = 维持。只买短债(RMP)不算 QE。`,
+  `水量:QE,或 RRP 够厚 = 水多;RRP 跌破 ${yi(BG.rrpThin)} 转水少,回到 ${yi(BG.rrpThick)} 以上才重新算水多。`,
+  '',
+  '⚠️ 财政部抽水(TGA)没有单独覆盖:「未报紧」不等于没有收紧。',
+  '⚠️ BTC 周期策略用的「流动性净分」是另一套旧口径(水量按准备金),和这里会不一致。',
+].join('\n');
 
-function useLiqData(): { rows: LiqRow[]; stats: Map<number, ScoreStat> } {
-  const { points } = useSeriesData(REQS, '1D');
-
-  return useMemo(() => {
-    const raw = (id: string) => points[requestKey({ series: id, shift: 0, daily: true })] ?? [];
-    const leg = (id: string) => raw(id).map((p) => ({ date: p.time, value: p.value }));
-    const rows = liquidityMarginal({
-      reserves: leg(LEGS.reserves),
-      repo: leg(LEGS.repo),
-      sofr: leg(LEGS.sofr),
-      iorb: leg(LEGS.iorb),
-      y1: leg(LEGS.y1),
-      y10: leg(LEGS.y10),
-    });
-
-    return { rows, stats: scoreHistory(rows, leg(BTC)) };
-  }, [points]);
-}
-
-const DIM_NAME = { q: 'Q', g: 'G', p: 'P' } as const;
-
-function StateTable({ rows }: { rows: LiqRow[] }) {
-  const last = rows[rows.length - 1];
-  if (!last) return null;
+function Headline({ weeks, today, error }: Pick<LiqData, 'weeks' | 'today' | 'error'>) {
+  const last = weeks[weeks.length - 1];
+  const v = VERDICT[verdict(last)];
+  const all = liqChanges(weeks);
+  const recent = all.filter((c) => c.date === all[all.length - 1].date);
+  const ago = recent.length ? weeks.length - 1 - weeks.findIndex((w) => w.date === recent[0].date) : 0;
+  const lag = daysSince(last.date, today);
 
   return (
-    <div className="shrink-0 px-3 pt-2 pb-1 text-xs">
-      <table className="w-full">
-        <tbody>
-          {DIMS.map(({ dim, name }) => {
-            const s = last[dim]?.state;
-            const weeks = weeksInState(rows, dim);
-            return (
-              <tr key={dim} className="border-t border-neutral-800">
-                <td className="w-16 py-1 text-neutral-400">{name}</td>
-                <td className="w-12">
-                  {s !== undefined && (
-                    <span className={cn('rounded px-1.5 py-0.5 font-medium', STATE_LABEL[s].cls)}>
-                      {STATE_LABEL[s].text}
-                    </span>
-                  )}
-                </td>
-                <td className="w-28 text-neutral-400">{s !== undefined && `已持续 ${weeks} 周`}</td>
-                <td className="text-neutral-300">{EVIDENCE[dim](last) ?? '数据不足'}</td>
-              </tr>
-            );
-          })}
-          <ChangeRow rows={rows} />
-        </tbody>
-      </table>
+    <header>
+      <h1 className="flex items-center text-3xl font-semibold text-neutral-100">
+        {waterText(last.rich)}，边际<span className={v.cls}>{v.text}</span>
+        <InfoTip text={NOTE} className="ml-3" />
+      </h1>
+      {recent.length > 0 && (
+        <p className="mt-2 text-base text-neutral-200">
+          {recent.map((c) => `${DIM_NAME[c.dim]} ${monthDay(c.date)} ${changeText(c)}`).join('，')}，
+          <b>
+            {ago
+              ? `到现在第 ${ago + 1} 周，${verdict(last) === 'unknown' ? '本周数据不全' : '本周没有新变化'}`
+              : '就在本周'}
+          </b>
+        </p>
+      )}
+      <p className="mt-1 text-sm text-neutral-400">
+        判定到 {last.date}(周三)
+        {error && <b className="ml-2 text-amber-400">⚠ 有数据没取到,稍后刷新再看</b>}
+        {lag > STALE_DAYS.weekly && (
+          <b className="ml-2 text-amber-400">⚠ 已过 {lag} 天,数据可能没更新,以下是上次已知状态</b>
+        )}
+      </p>
+    </header>
+  );
+}
+
+type GaugeProps = {
+  name: string;
+  rule: string;
+  /** 从松到紧的刻度范围;越负越紧的量把大的放前面 */
+  range: [number, number];
+  tight: number;
+  loose?: number;
+  now: number;
+  was?: number;
+  text: string;
+  /** 前提不满足:过了线也不算 */
+  off?: boolean;
+};
+
+/** 一条刻度:越靠右越紧,红区 = 过了报紧线 */
+function Gauge({ name, rule, range: [lo, hi], tight, loose, now, was, text, off }: GaugeProps) {
+  const pos = (v: number) => `${Math.max(2, Math.min(98, ((v - lo) / (hi - lo)) * 100))}%`;
+
+  return (
+    <div className="my-1.5 grid grid-cols-[11.5rem_1fr_4rem] items-center gap-3">
+      <div className="text-sm text-neutral-200">
+        {name}
+        <div className="text-xs text-neutral-500">{rule}</div>
+      </div>
+      <div className="relative h-3.5 rounded-full bg-neutral-800">
+        <div
+          className={cn(
+            'absolute inset-y-0 right-0 rounded-r-full border-l-2 border-red-500',
+            off ? 'border-dashed bg-red-500/10' : 'bg-red-500/30',
+          )}
+          style={{ left: pos(tight) }}
+        />
+        {loose !== undefined && (
+          <div
+            className="absolute inset-y-0 left-0 rounded-l-full border-r-2 border-green-600 bg-green-600/25"
+            style={{ width: pos(loose) }}
+          />
+        )}
+        {was !== undefined && (
+          <div
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-neutral-400 bg-neutral-950"
+            style={{ left: pos(was) }}
+          />
+        )}
+        <div
+          className="absolute top-1/2 h-4.5 w-4.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-neutral-950 bg-neutral-100"
+          style={{ left: pos(now) }}
+        />
+      </div>
+      <div className="text-right text-sm font-semibold tabular-nums text-neutral-100">{text}</div>
     </div>
   );
 }
 
-// 最近一次生效变化:哪维从什么变成什么(看接力:Q 紧→平 之后 P 平→紧)
-function ChangeRow({ rows }: { rows: LiqRow[] }) {
-  const c = lastChange(rows);
-  if (!c) return null;
-  const text = c.changes
-    .map((x) => `${x.dim.toUpperCase()} ${STATE_LABEL[x.from].text}→${STATE_LABEL[x.to].text}`)
-    .join(' + ');
-  const weeks = rows.length - 1 - rows.findIndex((r) => r.date === c.date);
+// 深色块上的字两套主题都要浅:neutral 会随主题翻,用不翻的 red / green-50;sky-300 会翻(浅色主题是深蓝),配 neutral-950
+const TILE: Record<LiqState, string> = {
+  [-1]: 'bg-red-600/90 text-red-50',
+  0: 'bg-neutral-800 text-neutral-100',
+  1: 'bg-green-700 text-green-50',
+};
 
+function Dim(p: { name: string; text: string; tone?: LiqState; weeks: number; why: string; children?: ReactNode }) {
   return (
-    <tr className="border-t border-neutral-800">
-      <td className="py-1 text-neutral-400">最近变化</td>
-      <td colSpan={2} className="text-neutral-400">
-        {c.date}({weeks ? `${weeks} 周前` : '本周'})
-      </td>
-      <td className="text-neutral-300">{text}</td>
-    </tr>
+    <div className="grid grid-cols-[6rem_1fr] items-center gap-4 border-t border-neutral-800 py-2 first-of-type:border-t-0">
+      <div className={cn('rounded-lg py-2.5 text-center text-sm', TILE[p.tone ?? 0])}>
+        {p.name}
+        <div className={cn('font-bold', p.text.length > 1 ? 'py-1 text-lg' : 'text-2xl')}>{p.text}</div>
+        <div className="text-xs">{p.weeks > 0 && `第 ${p.weeks} 周`}</div>
+      </div>
+      <div>
+        <div className="font-medium text-neutral-100">{p.why}</div>
+        {p.children}
+      </div>
+    </div>
   );
 }
 
-// 6 格方块:−3 三维都紧 … +2 Q、P 都松(G 只计紧),当前那格点亮
-const SCORE_CELLS = [
-  { score: -3, label: '极紧', cls: 'bg-red-700' },
-  { score: -2, label: '收紧', cls: 'bg-red-500' },
-  { score: -1, label: '偏紧', cls: 'bg-red-300' },
-  { score: 0, label: '中性', cls: 'bg-neutral-400' },
-  { score: 1, label: '偏松', cls: 'bg-green-300' },
-  { score: 2, label: '宽松', cls: 'bg-green-500' },
+/** 本周读数和生效状态不同时提醒:连续两周才改判 */
+function pending(x: { raw: LiqState; state: LiqState }, name: (s: LiqState) => string) {
+  return x.raw === x.state ? '' : `;本周读数是「${name(x.raw)}」,连续两周才改判`;
+}
+
+function pWhy(p: NonNullable<LiqWeek['p']>) {
+  const narrow = `10Y−1Y 收窄 ${-p.dsp}bp`;
+  const reason =
+    p.chg >= LIQ.pRate
+      ? `1 年期利率 20 天升了 ${p.chg}bp,过线`
+      : p.chg <= -LIQ.pRate
+        ? `1 年期利率 20 天降了 ${-p.chg}bp,过线`
+        : p.dsp > -LIQ.pFlat
+          ? '两项都没过线'
+          : p.chg >= 0
+            ? `1 年期利率没降,${narrow},过线`
+            : `${narrow},但 1 年期在降,不算紧`;
+  return reason + pending(p, pText);
+}
+
+function gWhy(g: NonNullable<LiqWeek['g']>) {
+  const hits = [g.dev > LIQ.gDev && '回购利率偏高', g.nUse >= LIQ.gUseDays && '频繁动用回购'].filter(Boolean);
+  return (hits.length ? `${hits.join(',')},过线` : '两项都没过线') + pending(g, gStateText);
+}
+
+function MarginCard({ weeks, rmp, spike }: Pick<LiqData, 'weeks' | 'rmp' | 'spike'>) {
+  const last: LiqWeek = weeks[weeks.length - 1];
+  const was: LiqWeek | undefined = weeks[weeks.length - 5];
+  const { p, g, rich } = last;
+  const gOn = rich === undefined ? undefined : g;
+  const gReason = rich ? '水多时不缺水,不计入' : rich === undefined ? '水量没有数据,不知道该不该看' : '没有数据';
+
+  return (
+    <section className="rounded-lg border border-neutral-800 p-4">
+      <h2 className="font-semibold text-neutral-100">
+        边际<span className="ml-2 text-xs font-normal text-neutral-400">最近往哪走,点越靠右越紧</span>
+      </h2>
+      <Dim
+        name="水温"
+        text={pText(p?.state)}
+        tone={p?.state}
+        weeks={weeksSame(weeks, (w) => w.p?.state)}
+        why={p ? pWhy(p) : '没有数据'}
+      >
+        {p && (
+          <>
+            <Gauge
+              name="1 年期利率,20 天变化"
+              rule={`±${LIQ.pRate}bp 过线`}
+              range={[-40, 40]}
+              tight={LIQ.pRate}
+              loose={-LIQ.pRate}
+              now={p.chg}
+              was={was?.p?.chg}
+              text={`${signed(p.chg)}bp`}
+            />
+            <Gauge
+              name="10Y−1Y 利差,20 天变化"
+              rule={`收窄 ${LIQ.pFlat}bp 过线,1 年期没降才算`}
+              range={[40, -40]}
+              tight={-LIQ.pFlat}
+              now={p.dsp}
+              was={was?.p?.dsp}
+              text={`${signed(p.dsp)}bp`}
+              off={p.chg < 0}
+            />
+          </>
+        )}
+      </Dim>
+      <Dim
+        name="分布"
+        text={gText(last)}
+        tone={gEffect(last)}
+        weeks={weeksSame(weeks, (w) => (w.rich === undefined || !w.g ? undefined : w.rich || w.g.state))}
+        why={gOn && !rich ? gWhy(gOn) : gReason}
+      >
+        {gOn && (
+          <>
+            <Gauge
+              name="回购利率比平时高多少"
+              rule={`SOFR−IORB,高 ${LIQ.gDev}bp 过线`}
+              range={[-10, 10]}
+              tight={LIQ.gDev}
+              now={gOn.dev}
+              was={was?.g?.dev}
+              text={`${signed(gOn.dev, 1)}bp`}
+              off={rich}
+            />
+            <Gauge
+              name="近 10 个交易日动用回购"
+              rule={`月末等特殊日不算,${LIQ.gUseDays} 天过线`}
+              range={[0, 8]}
+              tight={LIQ.gUseDays}
+              now={gOn.nUse}
+              was={was?.g?.nUse}
+              text={`${gOn.nUse} 天`}
+              off={rich}
+            />
+          </>
+        )}
+      </Dim>
+      <div className="flex flex-wrap justify-between gap-x-4 text-xs text-neutral-400">
+        <span>
+          {`补充:RMP ${rmp === undefined ? '无数据' : `本期计划买 ${yi(rmp)}短债`}`}
+          {spike && ` · 特殊日回购峰值 ${yi(spike.value)}(${monthDay(spike.date)})`}
+        </span>
+        <span>● 现在 ○ 4 周前</span>
+      </div>
+    </section>
+  );
+}
+
+function Steps<T>({ items, on }: { items: { key: T; label: string; cls: string }[]; on: T | undefined }) {
+  return (
+    <div className="my-1.5 flex gap-1">
+      {items.map((s) => (
+        <span
+          key={s.label}
+          className={cn(
+            'flex-1 rounded py-1 text-center text-sm',
+            s.key === on ? cn('font-bold', s.cls) : 'bg-neutral-800/60 text-neutral-500',
+          )}
+        >
+          {s.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const FED_STEPS = [
+  { key: 'qt' as const, label: FED_NAME.qt, cls: 'bg-sky-500/25 text-neutral-100' },
+  { key: 'hold' as const, label: FED_NAME.hold, cls: 'bg-sky-500/60 text-neutral-100' },
+  { key: 'qe' as const, label: FED_NAME.qe, cls: 'bg-sky-300 text-neutral-950' },
+];
+const WATER_STEPS = [
+  { key: false, label: '水少', cls: 'bg-sky-500/25 text-neutral-100' },
+  { key: true, label: '水多', cls: 'bg-sky-300 text-neutral-950' },
 ];
 
-function pctText(x: number) {
-  return `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
-}
-
-function ScoreHeader({ rows, stats }: { rows: LiqRow[]; stats: Map<number, ScoreStat> }) {
-  const last = rows[rows.length - 1];
-  if (!last || !(last.q || last.g || last.p)) return null;
-  const score = netScore(last);
-  const st = stats.get(score);
-  const dims = DIMS.map(({ dim }) => {
-    const s = last[dim]?.state;
-    return `${DIM_NAME[dim]} ${s === undefined ? '—' : STATE_LABEL[s].text}`;
-  }).join(' · ');
-  // 风味跟本周原始走:生效与原始不同(如生效紧、本周原始已转松)时贴上去会张冠李戴,不贴
-  const flavor = last.p && last.p.state !== 0 && last.p.state === last.p.raw ? last.p.flavor : '';
-  const history =
-    st && !Number.isNaN(st.median)
-      ? `历史同分(2018 起):BTC 13 周后中位 ${pctText(st.median)},跌超 10% 占 ${Math.round(st.pDown * 100)}%(${st.segs} 段)`
-      : '历史同分:样本不足';
+function BackgroundCard({
+  weeks,
+  fed,
+  fedDate,
+  rrp,
+  today,
+}: Pick<LiqData, 'weeks' | 'fed' | 'fedDate' | 'rrp' | 'today'>) {
+  const last = weeks[weeks.length - 1];
+  const fedStale = !!fedDate && daysSince(fedDate, today) > STALE_DAYS.fed;
 
   return (
-    <div className="shrink-0 px-3 pt-3 pb-1">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="flex gap-1">
-          {SCORE_CELLS.map((c) => (
-            <div key={c.score} className="flex flex-col items-center gap-0.5">
-              <div
-                className={cn(
-                  'h-5 w-9 rounded-sm',
-                  c.cls,
-                  c.score === score ? 'ring-2 ring-neutral-300 ring-offset-1 ring-offset-neutral-950' : 'opacity-20',
-                )}
-              />
-              <span className={cn('text-[10px]', c.score === score ? 'text-neutral-200' : 'text-neutral-600')}>
-                {c.label}
-              </span>
-            </div>
-          ))}
+    <section className="rounded-lg border border-neutral-800 p-4 text-xs leading-relaxed text-neutral-400">
+      <h2 className="mb-3 text-base font-semibold text-neutral-100">
+        背景<span className="ml-2 text-xs font-normal text-neutral-400">底子,几年一变</span>
+      </h2>
+      <div className="text-sm font-medium text-neutral-200">联储</div>
+      <Steps items={FED_STEPS} on={last.fed} />
+      {fed ? (
+        <>
+          <div>
+            {last.fed ? `已${span(weeksSame(weeks, (w) => w.fed))}` : '最近一期没有数据,无法判定'},
+            <span className={cn(fedStale && 'font-bold text-amber-400')}>
+              数据到 {monthDay(fed.date)}
+              {fedStale && ',可能没更新'}
+            </span>
+          </div>
+          <div>{`13 周合计 ${signed(fed.dTotal * 10)} 亿(降 ${yi(-BG.qt)} = 缩表)`}</div>
+          <div>{`其中长债 + MBS ${signed(fed.dLong * 10)} 亿(增 ${yi(BG.qe)} = QE)`}</div>
+        </>
+      ) : (
+        <div className={cn(fedStale && 'font-bold text-amber-400')}>
+          {fedDate
+            ? `数据到 ${monthDay(fedDate)}${fedStale ? ',可能没更新' : ''};13 周前那期缺数,最新变化算不出`
+            : '联储持仓没有数据,无法判定'}
         </div>
-        <span className="text-base font-medium text-neutral-100">
-          流动性 {score > 0 ? '+' : ''}
-          {score} {SCORE_CELLS[score + 3].label}
-        </span>
-        {last.reds >= LIQ.reds && (
-          <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', STATE_LABEL[-1].cls)}>双红</span>
-        )}
-        <span className="text-sm text-neutral-300">
-          {dims}
-          {flavor && `(${flavor})`}
-        </span>
+      )}
+      <div className="mt-4 text-sm font-medium text-neutral-200">水量</div>
+      <Steps items={WATER_STEPS} on={last.rich} />
+      <div>
+        {last.rich === undefined ? '数据不全,无法判定' : `已${span(weeksSame(weeks, (w) => w.rich))}`},按 QE 和 RRP 判断
       </div>
-      <div className="mt-1 text-xs text-neutral-500">
-        {history} · 已持续 {weeksInNet(rows)} 周 · 截至 {last.date}(周三)· 净分不加权、G 只计紧,三维不同向看下表
-      </div>
-    </div>
+      <div>{rrp ? `RRP 缓冲 ${yi(rrp.value)}(${monthDay(rrp.date)}),低于 ${yi(BG.rrpThin)}算薄` : 'RRP 没有数据'}</div>
+    </section>
   );
 }
 
-export function LiquidityMarginal({ interval }: { interval: Interval }) {
-  const { rows, stats } = useLiqData();
+export function LiquidityMarginal() {
+  const { ready, error, weeks, today, fed, fedDate, rrp, rmp, spike } = useLiqData();
+  if (!ready || !weeks.length)
+    return <div className="p-6 text-sm text-neutral-400">{ready ? '利率和回购数据都没取到,无法判定' : '加载中…'}</div>;
 
   return (
-    <div className="flex h-full flex-col">
-      <ScoreHeader rows={rows} stats={stats} />
-      <StateTable rows={rows} />
-      <div className="min-h-0 flex-1">
-        <DocChart doc={LIQUIDITY_MARGINAL} interval={interval} />
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-6xl space-y-3 px-4 py-2">
+        <Headline weeks={weeks} today={today} error={error} />
+        <div className="grid gap-4 lg:grid-cols-[5fr_2fr]">
+          <MarginCard weeks={weeks} rmp={rmp} spike={spike} />
+          <BackgroundCard weeks={weeks} fed={fed} fedDate={fedDate} rrp={rrp} today={today} />
+        </div>
+        <LiqHistory weeks={weeks} />
+        <p className="pb-2 text-xs text-neutral-500">
+          状态描述,不是买卖信号。只看联储持仓、利率和回购压力;财政部抽水(TGA)没有单独覆盖,「未报紧」不等于没有收紧。
+        </p>
       </div>
     </div>
   );

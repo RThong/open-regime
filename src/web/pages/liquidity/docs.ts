@@ -44,6 +44,36 @@ export const LIQUIDITY_DOCS = {
         ].join('\n'),
       },
       {
+        id: 'p0b',
+        stretch: 1,
+        scales: [{ id: 'right', side: 'right' }],
+        layers: [
+          {
+            id: 'l0c',
+            series: 'fedLongHoldings',
+            scale: 'right',
+            color: '#f97316',
+            title: '联储长债 + MBS 持仓 (不含短债,十亿美元)',
+          },
+          {
+            id: 'l0d',
+            series: 'fedSecurities',
+            scale: 'right',
+            color: '#94a3b8',
+            title: '联储国债 + MBS 合计 (含短债,十亿美元)',
+          },
+        ],
+        desc: [
+          '定义:美联储自己账上的债券(H.4.1,周三时点,周频)。橙线 = 中长期国债 + MBS,QE 买的就是这些;灰线再加上短债(T-bills)。',
+          '橙线持续往上 = QE(放水);灰线持续往下 = 缩表(收水)。',
+          '橙线走平、灰线慢慢往上 = 只买短债补准备金(RMP / 本金再投资),不是 QE。两线间距 = 短债持仓。',
+          '和上一格的分工:上一格是计划买多少短债,这格是账上实际持有多少、买的是哪一类。',
+          '',
+          '⚠️ QE 期间准备金不一定同步涨:钱可能先停在 TGA / RRP(2020 下半年、2021 下半年),所以判断有没有 QE 看这格,不看准备金。',
+          '⚠️ 「边际」tab 背景里的 QE / 缩表 / 维持就按这两条线的 13 周变化判。',
+        ].join('\n'),
+      },
+      {
         id: 'p1',
         stretch: 1,
         scales: [{ id: 'right', side: 'right' }],

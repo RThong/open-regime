@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { isBondHoliday } from '../calc/bondHolidays';
-import {
-  lastChange,
-  type LiqRow,
-  type LiqState,
-  liquidityMarginal,
-  netScore,
-  specialDays,
-  weeksInState,
-} from './liquidityMarginal';
+import { type LiqRow, type LiqState, liquidityMarginal, netScore, specialDays } from './liquidityMarginal';
 
 // 验收点(与原型 docs/research/liquidity_marginal_prototype.py 对过,见 handoff §4)用本机 dev server 的实盘数据验:
 // 这几条序列(FRED / 财政部)读时现拉、不落库,也基本不改历史。dev server 没开就跳过,不挡 push
@@ -72,8 +64,6 @@ describe.skipIf(!live)('验收点(实盘数据,与原型输出对齐)', () => {
     expect(at('2026-03-04').p?.state).toBe(-1);
     expect(at('2026-11-11').p).toMatchObject({ state: 0, raw: -1 });
     expect(all(between('2026-11-18', '2026-12-02'), 'p', -1)).toBe(true);
-    // 截到 12-02 数:往后新的周会接着变
-    expect(weeksInState(between('2018-01-01', '2026-12-02'), 'p')).toBe(3);
   });
 
   test('2022:Q 原始紧 39 周 / P 紧 50 周 / G 0 周紧', () => {
@@ -118,23 +108,6 @@ describe.skipIf(!live)('净分里 G 只计紧(2026-12-07 用户定)', () => {
 
   test('G 由紧恢复照样 +1:2026-01-21 G 紧 → 平,净分 −1 → 0', () => {
     expect([netScore(at('2026-01-14')), netScore(at('2026-01-21'))]).toEqual([-1, 0]);
-  });
-});
-
-describe.skipIf(!live)('最近生效变化(2026-12-04 用户定,替换「主导」)', () => {
-  const upTo = (d: string) => lastChange(rows.filter((r) => r.date <= d));
-
-  test('验收点(对方用原型 + 三维 2 周确认复算)', () => {
-    expect(upTo('2025-10-29')).toEqual({ date: '2025-10-15', changes: [{ dim: 'p', from: 1, to: 0 }] });
-    expect(upTo('2026-01-28')).toEqual({ date: '2026-01-21', changes: [{ dim: 'g', from: -1, to: 0 }] });
-    expect(upTo('2026-03-04')).toEqual({
-      date: '2026-03-04',
-      changes: [
-        { dim: 'q', from: 0, to: 1 },
-        { dim: 'p', from: 0, to: -1 },
-      ],
-    });
-    expect(upTo('2026-12-02')).toEqual({ date: '2026-11-18', changes: [{ dim: 'p', from: 0, to: -1 }] });
   });
 });
 

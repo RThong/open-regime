@@ -45,6 +45,7 @@ import {
   subtractAligned,
   subtractAt,
   netLiquidityWeekly,
+  fedHoldings,
   scale,
   divideAligned,
   yoyPct,
@@ -309,6 +310,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     wdtgal: fredSeries('WDTGAL', FROM_SOURCE),
     // 准备金余额,周三时点(源为百万美元,对外 ÷1000 成十亿美元,见下方 put)。不用周平均 WRESBAL,理由同上。
     reserves: fredSeries('WRBWFRBL', FROM_SOURCE),
+    // 联储持仓(周三时点,百万美元):国债全部 / 其中短债 / MBS
+    fedTreasuries: fredSeries('TREAST', FROM_SOURCE),
+    fedBills: fredSeries('WSHOBL', FROM_SOURCE),
+    fedMbs: fredSeries('WSHOMCB', FROM_SOURCE),
     rrp: fredSeries('RRPONTSYD', FROM_SOURCE),
     // 隔夜正回购**全口径**(国债 + 机构债 + MBS 抵押,含 SRF;不含期限回购)。别换回只含国债抵押的 RPONTSYD:
     // 2026-11-30 月末大头是 MBS 抵押,全口径 41.7B、RPONTSYD 只 8.2B。
@@ -1203,6 +1208,12 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   );
   // 对外统一十亿美元:百万美元的七位数在价格轴上读不出来,且与逆回购同单位才能直接比。
   put('reserves', raw.reserves && scale(raw.reserves, 0.001));
+  const holdings =
+    raw.fedTreasuries && raw.fedBills && raw.fedMbs
+      ? fedHoldings(raw.fedTreasuries, raw.fedBills, raw.fedMbs)
+      : undefined;
+  put('fedLongHoldings', holdings?.long);
+  put('fedSecurities', holdings?.total);
   // 申领失业金:人 → 千人;周截止日周六改标周五(同 MOF 周度流,标周六会在工作日时间轴上多出周六格)
   const satToFri = (rows: Point[]) =>
     rows.map((p) => ({ ...p, date: new Date(Date.parse(p.date) - 86_400_000).toISOString().slice(0, 10) }));

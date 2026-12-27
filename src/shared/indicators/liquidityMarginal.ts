@@ -1,6 +1,8 @@
+// ⚠️ 2026-12-27 起流动性页改用 liquidityState(背景 + 边际两层);这里的 P / G 判定仍由它复用,
+// Q(按准备金)与净分只剩 BTC 周期策略和图表编辑器在用,改动会动到策略的回测口径。
 // 流动性边际监控:Q 水量 / G 分布 / P 水温 三维各判 紧 / 平 / 松,按周(周三)输出。
 // 规格见 docs/liquidity-marginal-panel-handoff.md(§3 判定规则、§5 已知误判),原型 docs/research/liquidity_marginal_prototype.py。
-// 只判方向、不打总分,判据全部和自身历史比。上半是算法(流动性「边际」tab 的三维表也用它),下半是指标定义(三维各一格色带 + 双红背景)。
+// 只判方向、不打总分,判据全部和自身历史比。上半是算法,下半是指标定义(三维各一格色带 + 双红背景)。
 import { isBondHoliday } from '../calc/bondHolidays';
 import { SIGNED_DOWN, SIGNED_UP } from '../colors';
 import type { CloseDef, LinePoint, PlotClass, PlotSpec } from './types';
@@ -200,17 +202,6 @@ export function liquidityMarginal({ reserves, repo, sofr, iorb, y1, y10 }: LiqIn
   });
 }
 
-/** 末尾连续相同的个数(含最后一个);空或最后一个是 undefined → 0 */
-function runLength<T>(xs: (T | undefined)[]): number {
-  const cur = xs[xs.length - 1];
-  return cur === undefined ? 0 : xs.length - 1 - xs.findLastIndex((x) => x !== cur);
-}
-
-/** 最新一行起往回数,这一维状态连续相同几周(含最新一周) */
-export function weeksInState(rows: LiqRow[], dim: Dim): number {
-  return runLength(rows.map((r) => r[dim]?.state));
-}
-
 /**
  * 净分 = Q + P 的生效状态 + G 只计紧(三维等权,不拟合权重),−3 ~ +2。
  * G 只计紧(2026-12-07 用户定):准备金充裕时 SOFR 天然压在 IORB 下、回购用量为 0,G 判松不带信息
@@ -222,71 +213,6 @@ export function weeksInState(rows: LiqRow[], dim: Dim): number {
  */
 export function netScore(r: LiqRow): number {
   return (r.q?.state ?? 0) + Math.min(r.g?.state ?? 0, 0) + (r.p?.state ?? 0);
-}
-
-export function weeksInNet(rows: LiqRow[]): number {
-  return runLength(rows.map(netScore));
-}
-
-const DIMS: Dim[] = ['q', 'g', 'p'];
-
-export type LastChange = { date: string; changes: { dim: Dim; from: LiqState; to: LiqState }[] };
-
-/**
- * 最近一次生效状态变化:哪周、哪几维、从什么变成什么。看「这一棒是谁变的」:
- * Q 紧后回到平,变的仍是 Q。上一周没数据(undefined)不算变化
- */
-export function lastChange(rows: LiqRow[]): LastChange | undefined {
-  const diff = (i: number) =>
-    DIMS.flatMap((dim) => {
-      const from = rows[i - 1]?.[dim]?.state;
-      const to = rows[i][dim]?.state;
-      return from === undefined || to === undefined || from === to ? [] : [{ dim, from, to }];
-    });
-  const i = rows.findLastIndex((_, k) => diff(k).length > 0);
-
-  return i < 0 ? undefined : { date: rows[i].date, changes: diff(i) };
-}
-
-export type ScoreStat = { weeks: number; segs: number; median: number; pDown: number };
-
-/**
- * 各净分档之后 N 周的价格表现(中位涨跌、跌超 10% 的比例)。周三的判定周四傍晚才知道 → 从周五收盘算起。
- * ponytail: 入场固定周三 +2 天。假日周 H.4.1 可能推迟到下周一(如 2025-12-24 那周 12-29 才发),这些周有几天前视;
- * 个别周、影响可忽略,要精确就按准备金实际发布日之后的下一个收盘入场
- * 只用已走完 N 周的历史行;segs = 连续同分的段数(相邻周的窗口重叠,独立样本看段数,不看周数)。
- * 从 2018 起算(同报警分位的 PCTL_SINCE):更早只有 Q / P 两维(G 2019-04 才开始,之前也只有两维),口径不同
- */
-export function scoreHistory(
-  rows: LiqRow[],
-  prices: Point[],
-  weeks = 13,
-  since = '2018-01-01',
-): Map<number, ScoreStat> {
-  const dates = prices.map((p) => p.date);
-  const px = (d: string) => prices[lastAtOrBefore(dates, d)]?.value;
-  const shift = (d: string, days: number) => iso(new Date(Date.parse(d) + days * 86_400_000));
-  const last = dates[dates.length - 1] ?? '';
-  const scored = rows
-    .filter((r) => r.date >= since && (r.q || r.g || r.p))
-    .map((r) => ({ score: netScore(r), date: r.date }));
-  const done = scored.filter((r) => shift(r.date, 2 + 7 * weeks) <= last && px(shift(r.date, 2)));
-
-  return new Map(
-    [-3, -2, -1, 0, 1, 2].map((score) => {
-      const rets = done
-        .filter((r) => r.score === score)
-        .map((r) => px(shift(r.date, 2 + 7 * weeks)) / px(shift(r.date, 2)) - 1);
-      const segs = done.filter((r, i) => r.score === score && done[i - 1]?.score !== score).length;
-      const stat = {
-        weeks: scored.filter((r) => r.score === score).length,
-        segs,
-        median: rets.length ? median(rets) : Number.NaN,
-        pDown: rets.length ? rets.filter((x) => x < -0.1).length / rets.length : Number.NaN,
-      };
-      return [score, stat];
-    }),
-  );
 }
 
 // ── 指标定义:每维一条色带(背景,紧红 / 平灰 / 松绿)+ 依据数字的线。

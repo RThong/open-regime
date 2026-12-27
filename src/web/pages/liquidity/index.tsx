@@ -6,7 +6,7 @@ export const LIQUIDITY: Perspective = {
   id: 'liquidity',
   label: '流动性',
   tabs: [
+    { id: 'marginal', label: '边际', render: () => <LiquidityMarginal /> },
     regimeTab('liquidity', '水位', 'liquidity'),
-    { id: 'marginal', label: '边际', render: (interval) => <LiquidityMarginal interval={interval} /> },
   ],
 };

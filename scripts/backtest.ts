@@ -4,7 +4,7 @@
 //   --strict 时点校验逐日查(默认抽查换仓日前后 + 等距,逐日很慢)
 //   --cash-yield 现金按 SOFR 计息(读 /api/regime,要先 bun run dev;默认按 0)
 // 回测一律走这里(AGENTS.md「约定」),别另写临时脚本:口径(成交时点 / 成本 / 记账 / 时点校验)锁在引擎里。
-// 取数:vixTerm 读本机库 + 现拉 Yahoo / CBOE;btcCycle 读本机 dev server 的 /api/regime(和看板同一份序列,要先 bun run dev)
+// 取数:vixTerm 读本机库 + 现拉 Yahoo / CBOE;btcCycle / liqState 读本机 dev server 的 /api/regime(和看板同一份序列,要先 bun run dev)
 import { parseArgs } from 'node:util';
 import { HISTORY_START_DATE } from '../src/server/config';
 import { runBacktest } from '../src/server/backtest/backtest';
@@ -35,7 +35,7 @@ function getJson<T>(path: string): Promise<T> {
 async function fetchJson(path: string): Promise<unknown> {
   const api = `http://localhost:${process.env.API_PORT ?? 3000}`;
   const res = await fetch(`${api}${path}`, { signal: AbortSignal.timeout(180_000) }).catch((e) =>
-    fail(`连不上 ${api}${path}(${e}):btcCycle / --cash-yield 读本机看板的数据,先 bun run dev`),
+    fail(`连不上 ${api}${path}(${e}):btcCycle / liqState / --cash-yield 读本机看板的数据,先 bun run dev`),
   );
   if (!res.ok) fail(`${path} 返回 ${res.status}`);
   return await res.json();
@@ -96,31 +96,53 @@ async function loadCashRate(): Promise<{ rate: Pt[]; desc: string }> {
   };
 }
 
-async function loadBtcCycle(): Promise<Raw> {
+/** btcCycle / liqState 共用:/api/regime + 美债全历史 */
+async function loadBoard() {
   const [regime, ust] = await Promise.all([
     getJson<Regime>('/api/regime'),
     getJson<{ series: Record<string, Pt[]> }>('/api/yield-curve?source=treasury&history=full'),
   ]);
   if (regime.partial) console.error('⚠️ /api/regime 本次有源没拉全(partial),缺的用了上一份');
   const s = regime.series;
-
-  return {
+  const common = {
     BTC: need('BTC', closedOnly((regime.ohlc.btc ?? []).map((b) => ({ date: b.time, value: b.close })))),
-    AVIV: need('btcAviv', s.btcAviv),
-    DENSITY: need('btcSupplyDensity', s.btcSupplyDensity),
-    SOPR: need('btcSthSopr', s.btcSthSopr),
-    RESERVES: need('reserves', s.reserves),
     REPO: need('repoUsage', s.repoUsage),
     SOFR: need('sofr', s.sofr),
     IORB: need('iorb', s.iorb),
     Y1: need('ust 1Y', ust.series['1Y']),
     Y10: need('ust 10Y', ust.series['10Y']),
   };
+
+  return { s, common };
+}
+
+async function loadBtcCycle(): Promise<Raw> {
+  const { s, common } = await loadBoard();
+
+  return {
+    ...common,
+    AVIV: need('btcAviv', s.btcAviv),
+    DENSITY: need('btcSupplyDensity', s.btcSupplyDensity),
+    SOPR: need('btcSthSopr', s.btcSthSopr),
+    RESERVES: need('reserves', s.reserves),
+  };
+}
+
+async function loadLiqState(): Promise<Raw> {
+  const { s, common } = await loadBoard();
+
+  return {
+    ...common,
+    FEDLONG: need('fedLongHoldings', s.fedLongHoldings),
+    FEDTOTAL: need('fedSecurities', s.fedSecurities),
+    RRP: need('reverseRepo', s.reverseRepo),
+  };
 }
 
 const LOADERS: Record<string, () => Promise<Raw>> = {
   vixTerm: loadVixTerm,
   btcCycle: loadBtcCycle,
+  liqState: loadLiqState,
 };
 
 function codeVersion(): string {

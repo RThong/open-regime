@@ -401,3 +401,22 @@ export function mcclellan(adv: Point[], dec: Point[]): Point[] {
 
   return ema(ratios, 39).map((slow) => ({ date: slow.time, value: fast.get(slow.time)! - slow.value }));
 }
+
+/**
+ * 联储持仓(百万 → 十亿美元,三条都是周三时点,同日内连接):
+ * long = 中长期国债 + MBS(QE 买的东西),total = 国债 + MBS 合计。
+ * 短债单独扣掉:RMP 与 MBS 本金再投资只买短债,混进来会把补水读成 QE。
+ */
+export function fedHoldings(treasuries: Point[], bills: Point[], mbs: Point[]): { long: Point[]; total: Point[] } {
+  const billAt = new Map(bills.map((p) => [p.date, p.value]));
+  const mbsAt = new Map(mbs.map((p) => [p.date, p.value]));
+  const rows = treasuries.flatMap((t) => {
+    const [b, m] = [billAt.get(t.date), mbsAt.get(t.date)];
+    return b === undefined || m === undefined ? [] : [{ date: t.date, long: t.value - b + m, total: t.value + m }];
+  });
+
+  return {
+    long: rows.map((r) => ({ date: r.date, value: r.long / 1000 })),
+    total: rows.map((r) => ({ date: r.date, value: r.total / 1000 })),
+  };
+}

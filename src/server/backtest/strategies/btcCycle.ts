@@ -1,21 +1,9 @@
 // BTC 周期:分批抄底 / 离场(算法在 shared/indicators/btcCycle,看板「BTC › 周期」tab 用同一份)。
 // 仓位档 tranche ÷ 3 = BTC 权重,其余现金;只在换档那天成交、之间持币不动(固定币数,同页面验收测试的记账)。
-import { isBondHoliday } from '../../../shared/calc/bondHolidays';
 import { btcCycle, CYCLE, type CycleParams, liqAvailable } from '../../../shared/indicators/btcCycle';
 import { liquidityMarginal } from '../../../shared/indicators/liquidityMarginal';
+import { addDays, nextBizDay } from './bizDay';
 import { defineStrategy } from './types';
-
-const DAY = 86_400_000;
-function addDays(d: string, n: number) {
-  return new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
-}
-
-/** 下一个债市营业日(SOFR 次营业日早上发) */
-function nextBizDay(d: string): string {
-  const n = addDays(d, 1);
-  const wd = new Date(n).getUTCDay();
-  return wd === 0 || wd === 6 || isBondHoliday(n) ? nextBizDay(n) : n;
-}
 
 export const BTC_CYCLE_STRATEGY = defineStrategy<CycleParams>({
   id: 'btcCycle',

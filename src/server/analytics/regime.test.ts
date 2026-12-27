@@ -6,6 +6,7 @@ import {
   drawdownPct,
   eqwDdSpread,
   netLiquidityWeekly,
+  fedHoldings,
   divideAligned,
   yoyPct,
   yoyPctWeekly,
@@ -543,4 +544,13 @@ test('mcclellan:比例调整的净上涨比取 19 日 − 39 日 EMA,第 39 天�
 
   expect(outZ).toHaveLength(out.length - 1);
   expect(outZ.every((p) => Number.isFinite(p.value))).toBe(true);
+});
+
+test('fedHoldings:长债 = 国债 − 短债 + MBS、合计含短债,百万→十亿;缺任一腿的日子不出点', () => {
+  const at = (value: number) => [{ date: '2026-12-16', value }];
+
+  expect(fedHoldings([...at(4_300_000), { date: '2026-12-23', value: 1 }], at(500_000), at(1_900_000))).toEqual({
+    long: at(5700),
+    total: at(6200),
+  });
 });

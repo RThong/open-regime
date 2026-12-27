@@ -42,7 +42,8 @@ export type IndicatorId =
 /**
  * 编辑器「加指标」菜单列的(JSON 校验认 INDICATORS 的全部键)。攻防不进:快线按均线 ×(1 ± 带宽)判、ZigZag 按百分比反转,
  * 都要比值为正;对穿 0 的线(VRP、利差)加会出假信号。轮动阶段也不进:规则围着 QQQ / VIX / HY 写死,加在别的线上没意义。
- * 流动性边际三维(liqQ / liqG / liqP / liqNet)、BTC 周期(btcCycle)同理,腿和规则都写死。都只在固定面板用,「在编辑器中打开」后照样能改参数
+ * 流动性边际三维(liqQ / liqG / liqP / liqNet)、BTC 周期(btcCycle)同理,腿和规则都写死。BTC 周期只在固定面板用,「在编辑器中打开」后照样能改参数;
+ * liq* 四条 2026-12-27 起固定面板也不用了(流动性页改用 liquidityState),留着给存过的看板
  */
 export const INDICATOR_IDS: readonly IndicatorId[] = ['ema', 'bb', 'macd', 'rsi', 'volume'];
 
