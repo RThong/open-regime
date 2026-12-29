@@ -510,6 +510,7 @@ curl -s --compressed "https://stockcharts.com/j-sum/sum?cmd=symsum&symbol=%21NAA
 
 线索来自 OpenBB（`openbb_platform/providers/cftc/`，Apache-2.0，名字叫 cftc，实际是 DTCC 的 PPD）。
 > **2026-12-29 更正**：JSCC 其实每天公布 OIS 结算利率（`SettlementRates_*.pdf`，1D~40Y），已接，见 `docs/data-sources.md`。下文「JSCC 不发利率」是当时的误判。
+> 本节的 DTCC 成交另用来一次性补 JSCC 之前的 1Y / 10Y 历史（`jobs/dtccJpyOisBackfill`），短于 1 年的仍补不了。
 
 补的是 `docs/data-sources.md`「查过、确认没有的」里「日元 OIS 曲线」那一格：当时以为 JSCC 不发利率，
 但 **CFTC Part 43 要求掉期成交实时公开披露**，日元 OIS 的成交价就在这里。

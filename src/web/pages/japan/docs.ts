@@ -297,6 +297,8 @@ export const JAPAN_DOCS = {
           { id: 'l3', series: 'jpOis6m', scale: 'right', color: '#a78bfa', title: 'OIS 6 个月' },
           { id: 'l4', series: 'jpOis1y', scale: 'right', color: '#ef4444', title: 'OIS 1 年' },
           { id: 'l5', series: 'jpOis10y', scale: 'right', color: '#34d399', title: 'OIS 10 年' },
+          { id: 'l7', series: 'jpOis1yDtcc', scale: 'right', color: '#f87171', title: '1 年 · 历史 (DTCC)' },
+          { id: 'l8', series: 'jpOis10yDtcc', scale: 'right', color: '#6ee7b7', title: '10 年 · 历史 (DTCC)' },
         ],
         desc: [
           '定义:日元隔夜指数掉期(OIS)的固定利率 = 市场对这段时间里隔夜利率(TONA)平均值的定价,%。日频。',
@@ -304,6 +306,9 @@ export const JAPAN_DOCS = {
           '',
           '来源:日本证券清算机构(JSCC)每日结算利率,15:02 市价的均值,约 20:12 JST 公布。',
           '⚠️ 源只挂当天一份、没有历史:从 2026-12-29 起往后攒,漏抓的天补不回来。',
+          '',
+          '1 年 / 10 年的「历史 (DTCC)」= 2026-12-28 之前的段,美国披露的成交当天中位数,补到 2024-12;1 / 3 / 6 个月成交太少补不了。',
+          '⚠️ 两段口径不同(全天成交中位数 vs 15:02 结算价),接缝处别读变动。同一天对过两次账:1 年差 0.1bp 以内,10 年差 1bp 以内。',
         ].join('\n'),
       },
       {

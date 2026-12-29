@@ -111,6 +111,9 @@ export const REGIME_SERIES = [
   'jpOis6m',
   'jpOis1y',
   'jpOis10y',
+  // 上面 1Y / 10Y 在 JSCC 开始存之前的历史(DTCC 成交中位数,%,2024-12 ~ 2026-12-28,不再更新)。见 jobs/dtccJpyOisBackfill
+  'jpOis1yDtcc',
+  'jpOis10yDtcc',
 
   // 美元零息通胀掉期 1Y / 2Y(DTCC 成交,daily 的 dtcc_zcis 分组写库):BEI 从 5Y 起,短端市场通胀定价只有掉期给得出
   'zcis1y',

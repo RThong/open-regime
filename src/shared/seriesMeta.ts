@@ -579,6 +579,8 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   jpOis6m: daily('日本', '日元 OIS 6 个月 (TONA)', '%', JP_OIS),
   jpOis1y: daily('日本', '日元 OIS 1 年 (TONA)', '%', JP_OIS),
   jpOis10y: daily('日本', '日元 OIS 10 年 (TONA)', '%', JP_OIS),
+  jpOis1yDtcc: daily('日本', '日元 OIS 1 年 · 历史 (DTCC 成交,止于 2026-12-28)', '%', JP_OIS),
+  jpOis10yDtcc: daily('日本', '日元 OIS 10 年 · 历史 (DTCC 成交,止于 2026-12-28)', '%', JP_OIS),
   mufg: daily('日本', '8306.T 三菱 UFJ', '¥', ['银行', 'mufg']),
   jpTp10Nakajima: daily('日本', 'JGB 10Y 期限溢价 (中島)', '%', ['term premium']),
   jpExpShort10Nakajima: daily('日本', 'JGB 10Y 预期短端均值 (中島)', '%'),

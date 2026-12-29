@@ -55,6 +55,9 @@ export const JOB_WRITTEN_SERIES = [
   ['jpOis6m', 'JSCC_OIS_6M'],
   ['jpOis1y', 'JSCC_OIS_1Y'],
   ['jpOis10y', 'JSCC_OIS_10Y'],
+  // JSCC 开始存之前的历史(DTCC 成交中位数,jobs/dtccJpyOisBackfill 一次性回填,止于 2026-12-28)
+  ['jpOis1yDtcc', 'DTCC_JPY_OIS_1Y'],
+  ['jpOis10yDtcc', 'DTCC_JPY_OIS_10Y'],
 ] as const;
 
 /** 认沽认购比均线:对外名 → 哪条原始序列、几个交易日(63 ≈ 3 个月)。readDbBacked 现算 */

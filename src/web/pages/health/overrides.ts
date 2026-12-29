@@ -28,6 +28,8 @@ const BUYER_QUARTERLY: HealthOverride = {
 
 const RAMP_TOKEN: HealthOverride = { rule: { late: 17, stale: 24 }, note: '周五的点约 6 天后才上页面' };
 
+const JP_OIS_HISTORY: HealthOverride = { skip: true, note: '一次性回填的历史段,止于 2026-12-28,之后看 JSCC 那条' };
+
 const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   buyerRoic: BUYER_QUARTERLY,
   buyerRoicMarginal: BUYER_QUARTERLY,
@@ -61,6 +63,8 @@ const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
   jpOis6m: JP_DAILY,
   jpOis1y: JP_DAILY,
   jpOis10y: JP_DAILY,
+  jpOis1yDtcc: JP_OIS_HISTORY,
+  jpOis10yDtcc: JP_OIS_HISTORY,
   // DTCC 通胀掉期:一天不足 3 笔不出点,美国假日前后常连缺 2~3 天(两年回测最长 3)
   zcis1y: { rule: { late: 4, stale: 7 }, note: '成交少的日子不出点' },
   zcis2y: { rule: { late: 4, stale: 7 }, note: '成交少的日子不出点' },
