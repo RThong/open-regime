@@ -509,7 +509,9 @@ curl -s --compressed "https://stockcharts.com/j-sum/sum?cmd=symsum&symbol=%21NAA
 > 美元那边短端常年差 10~20bp（美债 − Eris OIS），是因为美国国库券供给 / 流动性扭曲，日本不存在这层。
 
 线索来自 OpenBB（`openbb_platform/providers/cftc/`，Apache-2.0，名字叫 cftc，实际是 DTCC 的 PPD）。
-补的是 `docs/data-sources.md`「查过、确认没有的」里「日元 OIS 曲线」那一格：JSCC 不发利率这条结论仍成立，
+> **2026-12-29 更正**：JSCC 其实每天公布 OIS 结算利率（`SettlementRates_*.pdf`，1D~40Y），已接，见 `docs/data-sources.md`。下文「JSCC 不发利率」是当时的误判。
+
+补的是 `docs/data-sources.md`「查过、确认没有的」里「日元 OIS 曲线」那一格：当时以为 JSCC 不发利率，
 但 **CFTC Part 43 要求掉期成交实时公开披露**，日元 OIS 的成交价就在这里。
 
 | | |
@@ -631,8 +633,9 @@ DB 名对照在官方手册 `https://www.stat-search.boj.or.jp/info/api_manual.p
 ### 2.4 ~~JSCC 日元 IRS 结算利率~~ —— ❌ 已撤出（2026-09-25）
 
 原描述是错的：`irs_toukei_nitiji_{YYYYMMDD}.xlsx` 是**清算统计**（债务负担件数 / 金额，按 0-2Y / 2-5Y /
-5-10Y / 10-30Y / 30+Y 分组），**没有利率，不是 OIS 曲线**；且只挂当天一份。已挪到 `docs/data-sources.md`
-「查过、确认没有的」。
+5-10Y / 10-30Y / 30+Y 分组），**没有利率，不是 OIS 曲线**；且只挂当天一份。
+
+> **2026-12-29 更正**：利率在同一页的另一份文件 `SettlementRates_{YYYYMMDD}.pdf` 里，已接（见 `docs/data-sources.md`「JSCC 日元 OIS 结算利率」）。
 
 ### ❌ 2.5 JSDA 公社債店頭売買参考統計値 —— 评估后不做（2026-11-14）
 

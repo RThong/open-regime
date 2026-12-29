@@ -49,6 +49,12 @@ export const JOB_WRITTEN_SERIES = [
   ['jpReal10', 'JP_REAL10'],
   ['jpNom10Jgbi', 'JP_NOM10_JGBI'],
   ['jpBei10', 'JP_BEI10'],
+  // 日元 OIS 结算利率(日频,daily 的 jscc_ois 分组写库,2026-12-29 起往后攒;库里存了 1D~40Y 全部 35 档)
+  ['jpOis1m', 'JSCC_OIS_1M'],
+  ['jpOis3m', 'JSCC_OIS_3M'],
+  ['jpOis6m', 'JSCC_OIS_6M'],
+  ['jpOis1y', 'JSCC_OIS_1Y'],
+  ['jpOis10y', 'JSCC_OIS_10Y'],
 ] as const;
 
 /** 认沽认购比均线:对外名 → 哪条原始序列、几个交易日(63 ≈ 3 个月)。readDbBacked 现算 */

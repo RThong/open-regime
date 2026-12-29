@@ -105,6 +105,9 @@ function rampToken(label: string, unit?: string): SeriesMeta {
 const SAXO_ATM = ['日元', 'yen', '波动率', '隐含', 'saxo'];
 const SAXO_RR = ['日元', 'yen', 'risk reversal', '偏斜', 'saxo'];
 
+// 日元 OIS 各期限共用的搜索别名
+const JP_OIS = ['ois', 'tona', 'jscc', '加息', '隔夜指数掉期'];
+
 export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   // ── 资产
   qqq: daily('资产', 'QQQ 纳指 100', '$', ['纳指', 'nasdaq']),
@@ -571,6 +574,11 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
   jpReal10: daily('日本', '日本 10Y 实际利率 (物価連動国債)', '%', ['jgbi', 'real', '实际利率', '物价连动']),
   jpNom10Jgbi: daily('日本', '日债 10Y 名义 (与物価連動国債同到期)', '%', ['jgb', 'jgbi', 'bei']),
   jpBei10: daily('日本', '日本 10Y BEI', '%', ['bei', 'breakeven', '通胀预期', 'jgbi']),
+  jpOis1m: daily('日本', '日元 OIS 1 个月 (TONA)', '%', JP_OIS),
+  jpOis3m: daily('日本', '日元 OIS 3 个月 (TONA)', '%', JP_OIS),
+  jpOis6m: daily('日本', '日元 OIS 6 个月 (TONA)', '%', JP_OIS),
+  jpOis1y: daily('日本', '日元 OIS 1 年 (TONA)', '%', JP_OIS),
+  jpOis10y: daily('日本', '日元 OIS 10 年 (TONA)', '%', JP_OIS),
   mufg: daily('日本', '8306.T 三菱 UFJ', '¥', ['银行', 'mufg']),
   jpTp10Nakajima: daily('日本', 'JGB 10Y 期限溢价 (中島)', '%', ['term premium']),
   jpExpShort10Nakajima: daily('日本', 'JGB 10Y 预期短端均值 (中島)', '%'),

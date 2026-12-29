@@ -10,6 +10,8 @@ export const JAPAN: Perspective = {
     curveTab('jgb_curve', '收益曲线', 'jgb'),
     // 只看各期限水平:利差 pane 与 8306 蜡烛挪去了「银行」那格(银行业传导在那边读)。
     regimeTab('jgb_history', '期限走势', 'jgbHistory'),
+    // 日元 OIS(市场对日银政策利率的定价),2026-12-29 起往后攒
+    regimeTab('jp_ois', '加息定价', 'jpOis'),
     // 日本银行股:10Y 主变量 + 8306,下面是利润层的验证项(利差 / 存款贝塔)。挨着曲线两格放,方便对读期限。
     regimeTab('jp_banks', '银行', 'jpBanks'),
     // 通胀两格:已发生(CGPI 先行 + 新核心核心)+ 预期(短観企业物价预期 1 年后 / 5 年后):「银行」利差里靠预期的那一截能不能兑现,看日银会不会继续加。

@@ -283,6 +283,53 @@ export const JAPAN_DOCS = {
       },
     ],
   },
+  // 日元 OIS:市场对日银政策利率的定价(JSCC 每日结算利率)。第二格 1 年 − 1 个月 = 未来一年还计入多少加息。
+  jpOis: {
+    v: 1,
+    panes: [
+      {
+        id: 'p1',
+        stretch: 2,
+        scales: [{ id: 'right', side: 'right' }],
+        layers: [
+          { id: 'l1', series: 'jpOis1m', scale: 'right', color: '#38bdf8', title: 'OIS 1 个月' },
+          { id: 'l2', series: 'jpOis3m', scale: 'right', color: '#fbbf24', title: 'OIS 3 个月' },
+          { id: 'l3', series: 'jpOis6m', scale: 'right', color: '#a78bfa', title: 'OIS 6 个月' },
+          { id: 'l4', series: 'jpOis1y', scale: 'right', color: '#ef4444', title: 'OIS 1 年' },
+          { id: 'l5', series: 'jpOis10y', scale: 'right', color: '#34d399', title: 'OIS 10 年' },
+        ],
+        desc: [
+          '定义:日元隔夜指数掉期(OIS)的固定利率 = 市场对这段时间里隔夜利率(TONA)平均值的定价,%。日频。',
+          '1 个月贴着当前政策利率;期限越长,装进的未来加息越多。10 年还含期限溢价,不能当成纯粹的加息预期。',
+          '',
+          '来源:日本证券清算机构(JSCC)每日结算利率,15:02 市价的均值,约 20:12 JST 公布。',
+          '⚠️ 源只挂当天一份、没有历史:从 2026-12-29 起往后攒,漏抓的天补不回来。',
+        ].join('\n'),
+      },
+      {
+        id: 'p2',
+        stretch: 1,
+        scales: [{ id: 'right', side: 'right' }],
+        layers: [
+          {
+            id: 'l6',
+            series: 'jpOis1y',
+            calc: { op: '-', series: 'jpOis1m' },
+            scale: 'right',
+            color: '#ef4444',
+            title: 'OIS 1 年 − 1 个月 (%)',
+            render: { kind: 'line', baseline: 0 },
+          },
+        ],
+        desc: [
+          '定义:1 年 OIS − 1 个月 OIS。走阔 = 市场计入更多 / 更早的加息;收窄 = 预期降温,或加息已经落地。',
+          '',
+          '⚠️ 1 年 OIS 是整年的**平均**利率,所以这个差小于「一年后累计加多少」:一年里匀速加息时约为一半,别直接除以 25bp 当次数。',
+          '⚠️ 临近日银会议时 1 个月那条也会先抬(装进了会议),这个差会跟着收窄。',
+        ].join('\n'),
+      },
+    ],
+  },
   // 日债 level + vol:10Y 收益率 + JGB VIX(对称美债 ratesVol 的 10Y+MOVE)。
   jgbVol: {
     v: 1,

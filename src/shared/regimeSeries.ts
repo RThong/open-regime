@@ -105,6 +105,12 @@ export const REGIME_SERIES = [
   'jpReal10',
   'jpNom10Jgbi',
   'jpBei10',
+  // 日元 OIS(TONA)结算利率 1M / 3M / 6M / 1Y / 10Y(%,JSCC,daily 的 jscc_ois 分组写库,2026-12-29 起往后攒)。见 fetchers/jsccOis
+  'jpOis1m',
+  'jpOis3m',
+  'jpOis6m',
+  'jpOis1y',
+  'jpOis10y',
 
   // 美元零息通胀掉期 1Y / 2Y(DTCC 成交,daily 的 dtcc_zcis 分组写库):BEI 从 5Y 起,短端市场通胀定价只有掉期给得出
   'zcis1y',

@@ -59,6 +59,7 @@ export type RegimeDim =
   | 'jpGap'
   | 'jpTermPremium'
   | 'jpReal'
+  | 'jpOis'
   | 'valuation'
   | 'concentration'
   | 'attackDefense'

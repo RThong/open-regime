@@ -38,10 +38,10 @@ function jstNow(now: Date): { date: string; hour: number } {
   return { date: t.toISOString().slice(0, 10), hour: t.getUTCHours() };
 }
 
-/** 现在按理应该有的最新报价日 */
-export function expectedQuoteDate(now: Date, holidays: ReadonlySet<string>): string {
+/** 现在按理应该有的最新报价日(postedHour = 源几点后才算「今天的该有了」,JST) */
+export function expectedQuoteDate(now: Date, holidays: ReadonlySet<string>, postedHour = POSTED_HOUR_JST): string {
   const { date, hour } = jstNow(now);
-  return isJpBusinessDay(date, holidays) && hour >= POSTED_HOUR_JST ? date : prevJpBusinessDay(date, holidays);
+  return isJpBusinessDay(date, holidays) && hour >= postedHour ? date : prevJpBusinessDay(date, holidays);
 }
 
 export function staleProblem(

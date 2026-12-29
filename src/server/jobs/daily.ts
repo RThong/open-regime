@@ -22,6 +22,7 @@ import { updateDtccCds, type DtccCdsResult } from './dtccCdsSnapshot';
 import { updateDtccZcis, type ZcisResult } from './dtccZcisSnapshot';
 import { updateDtccFxVol, type FxVolResult } from './dtccFxVolSnapshot';
 import { updateSaxoFxVol, type SaxoFxVolResult } from './saxoFxVolSnapshot';
+import { updateJsccOis, JSCC_POSTED_HOUR_JST, type JsccOisResult } from './jsccOisSnapshot';
 import { updateCreditSpreads } from './creditSpreadSnapshot';
 import { updateMoveIndex, ingestArchivedMove, type MoveUpdateResult } from './moveSnapshot';
 import { updateIsm, type IsmResult } from './ismSnapshot';
@@ -34,6 +35,8 @@ import { updateBreadth, ingestArchivedBreadth, type BreadthResult } from './brea
 const PUT_CALL_PROBE = PUT_CALL_SERIES.equity;
 // 日本实际利率的新鲜度探针:名义腿每个报价日都有(JGBi 偶尔不公表价格)
 const JGBI_PROBE = JGBI_SERIES.nominal;
+// 日元 OIS 的新鲜度探针:35 档同一份 PDF 写,看一档就够
+const JSCC_PROBE = 'JSCC_OIS_1Y';
 
 type RunDailyJobOpts = {
   db: Database;
@@ -60,6 +63,8 @@ type RunDailyJobOpts = {
   fxVolUpdater?: (db: Database) => Promise<FxVolResult>;
   /** 盛宝场外外汇期权报价页(平值隐含波动率 + 25Δ 风险逆转)更新器(注入式;CLI 传 updateSaxoFxVol,测试省略以免联网)。 */
   saxoFxVolUpdater?: (db: Database) => Promise<SaxoFxVolResult>;
+  /** 日元 OIS 结算利率(JSCC 每日 PDF)更新器(注入式;CLI 传 updateJsccOis,测试省略以免联网)。 */
+  jsccOisUpdater?: (db: Database) => Promise<JsccOisResult>;
   /** ICE BofA 信用利差(FRED 只留 3 年,落库保历史)更新器(注入式;CLI 传 updateCreditSpreads,测试省略以免联网)。 */
   creditSpreadUpdater?: (db: Database) => Promise<{ total: number; succeeded: number; failures: string[] }>;
   /** MOVE 债市波动率更新器(注入式;CLI 传 updateMoveIndex,测试省略以免联网)。 */
@@ -239,6 +244,17 @@ export async function runDailyJob(opts: RunDailyJobOpts): Promise<void> {
     });
   }
 
+  // jscc_ois 分组:日元 OIS 结算利率。快照型(源只挂当天那份、不可回填),抓失败 / 版式变了 / 源停更 → failed,
+  // 当天后续触发点重跑。
+  if (opts.jsccOisUpdater) {
+    await withJobRun(opts.db, 'jscc_ois', async () => {
+      const { written, failed } = await opts.jsccOisUpdater!(opts.db);
+      return failed.length
+        ? { status: 'failed', error: failed.join('; '), recordsWritten: written }
+        : { status: 'success', recordsWritten: written };
+    });
+  }
+
   // credit_spread 分组:ICE BofA 利差镜像进库(FRED 窗口每天往前挪,漏跑一天就永久丢最早那天 → 失败当天后续触发重跑)。
   if (opts.creditSpreadUpdater) {
     await withJobRun(opts.db, 'credit_spread', async () => {
@@ -377,6 +393,7 @@ export function pendingGroups(groups: string[], succeededToday: string[], force:
  * 节假日 lastClosedTradingDate 不认交易所假日 → 恒判滞后 → 这两组当天每个触发点多跑一遍(几十秒,接受)。
  * VX 期货结算偶尔比 VIX 晚一天:那天同理多跑几遍,直到 VX1 到位。
  * 日本实际利率(jgbi)另按 JST 判:JSDA 报价日当晚 19 点后挂出,上午那轮 success 后晚上就该再拉一次。
+ * 日元 OIS(jscc_ois)同理:源晚换文件时早上那轮抓到的是更旧的一份,不重抓的话前一天那份当晚就被替换、永久丢。
  * 探针不拉假日表、只认周末和年末:祝日那晚会多跑一次 jgbi 组,组内按真假日表判断不缺,不会打 JSDA。
  */
 export function staleFreshnessProbes(db: Database, lastClosed = lastClosedTradingDate(), now = new Date()): string[] {
@@ -384,6 +401,7 @@ export function staleFreshnessProbes(db: Database, lastClosed = lastClosedTradin
     ['VX1', getLatestMarketDate(db, 'VX1'), lastClosed],
     [PUT_CALL_PROBE, getLatestMarketDate(db, PUT_CALL_PROBE), lastClosed],
     [JGBI_PROBE, getLatestMarketDate(db, JGBI_PROBE), expectedQuoteDate(now, new Set())],
+    [JSCC_PROBE, getLatestMarketDate(db, JSCC_PROBE), expectedQuoteDate(now, new Set(), JSCC_POSTED_HOUR_JST)],
   ];
 
   return latest.filter(([, d, want]) => (d ?? '') < want).map(([name]) => name);
@@ -394,6 +412,7 @@ const PROBE_GROUP: Record<string, string> = {
   VX1: 'vx_term_structure',
   [PUT_CALL_PROBE]: 'put_call',
   [JGBI_PROBE]: 'jgbi',
+  [JSCC_PROBE]: 'jscc_ois',
 };
 
 /** 滞后探针 → 写它的那一组(见 staleFreshnessProbes)。 */
@@ -423,6 +442,7 @@ const DAILY_GROUPS: GroupTable = {
   dtcc_zcis: () => ({ zcisUpdater: (db: Database) => updateDtccZcis(db) }),
   dtcc_fx_vol: () => ({ fxVolUpdater: (db: Database) => updateDtccFxVol(db) }),
   saxo_fx_vol: () => ({ saxoFxVolUpdater: (db: Database) => updateSaxoFxVol(db) }),
+  jscc_ois: () => ({ jsccOisUpdater: (db: Database) => updateJsccOis(db) }),
   credit_spread: () => ({ creditSpreadUpdater: updateCreditSpreads }),
   move: () => ({ moveUpdater: updateMoveIndex, archiveRuns: syncedArchiveRuns }),
   ism: () => ({ ismUpdater: updateIsm }),

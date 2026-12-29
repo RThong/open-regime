@@ -192,11 +192,14 @@ describe('staleFreshnessProbes', () => {
     insertMarketSeries(db, [{ seriesId: 'CBOE_PC_EQUITY', obsDate, value: 0.6 }]);
   const putJp = (db: Database, obsDate: string) =>
     insertMarketSeries(db, [{ seriesId: 'JP_NOM10_JGBI', obsDate, value: 2.7 }]);
+  const putOis = (db: Database, obsDate: string) =>
+    insertMarketSeries(db, [{ seriesId: 'JSCC_OIS_1Y', obsDate, value: 1.5 }]);
   const upTo = (date: string) => {
     const db = freshDb();
     putVx1(db, date);
     putPc(db, date);
     putJp(db, date);
+    putOis(db, date);
     return db;
   };
   // JST 上午:日本那条应有的是上一营业日;晚上 19 点后:当天
@@ -216,9 +219,16 @@ describe('staleFreshnessProbes', () => {
   });
 
   test('全部滞后 / 空库 → 全列', () => {
-    const all = ['VX1', 'CBOE_PC_EQUITY', 'JP_NOM10_JGBI'];
-    expect(staleFreshnessProbes(upTo('2026-10-19'), '2026-10-20', pm('2026-10-20'))).toEqual(all);
+    const all = ['VX1', 'CBOE_PC_EQUITY', 'JP_NOM10_JGBI', 'JSCC_OIS_1Y'];
+    expect(staleFreshnessProbes(upTo('2026-10-19'), '2026-10-20', new Date('2026-10-20T21:00:00+09:00'))).toEqual(all);
     expect(staleFreshnessProbes(freshDb(), '2026-10-19', am('2026-10-20'))).toEqual(all);
+  });
+
+  test('日元 OIS:早上读到的还是更旧的那份 → 滞后,当天后续触发点重抓;20 点(换文件前)不要求当天的', () => {
+    const db = upTo('2026-10-20');
+    expect(staleFreshnessProbes(db, '2026-10-20', am('2026-10-22'))).toEqual(['JP_NOM10_JGBI', 'JSCC_OIS_1Y']);
+    putJp(db, '2026-10-21');
+    expect(staleFreshnessProbes(db, '2026-10-20', pm('2026-10-21'))).toEqual([]);
   });
 
   test('日本实际利率:上午已齐、晚上 19 点后当天的还没进库 → 滞后(让 jgbi 组当晚再跑一次)', () => {
@@ -243,6 +253,7 @@ describe('按组的成功即止守卫', () => {
     expect(groupsForStaleProbes(['VX1'])).toEqual(['vx_term_structure']);
     expect(groupsForStaleProbes(['VX1', 'CBOE_PC_EQUITY'])).toEqual(['vx_term_structure', 'put_call']);
     expect(groupsForStaleProbes(['JP_NOM10_JGBI'])).toEqual(['jgbi']);
+    expect(groupsForStaleProbes(['JSCC_OIS_1Y'])).toEqual(['jscc_ois']);
   });
 
   test('runPendingGroups:失败的组下一轮单独重跑,成功的组不再跑;全绿后整轮跳过', async () => {
