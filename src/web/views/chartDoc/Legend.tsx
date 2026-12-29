@@ -5,7 +5,7 @@ import { drawnKind } from './registry';
 import { CandleSwatch } from './CandleSwatch';
 import type { Interval } from '../../hooks/interval';
 import { shiftBusinessDays } from '../../chart/analysis';
-import { isMarkLayer, SCALE_MODES, scaleMode, type ChartDoc, type Layer, type Pane } from './chartDoc';
+import { isMarkLayer, onItsScale, SCALE_MODES, scaleMode, type ChartDoc, type Layer, type Pane } from './chartDoc';
 import { changeStats, type Bar, type LinePoint } from '../../chart/core';
 import { SIGNED_DOWN, SIGNED_UP } from '../../chart/palette';
 import { layerLabel, layerUnit, shiftText } from './layerLabel';
@@ -257,16 +257,20 @@ function IndicatorRow({ doc, data, hoverTime, onHidden, onPlotHidden, layer: l, 
 const TAG = 'rounded-sm border border-neutral-600 px-1 text-[10px] leading-4 text-neutral-300';
 
 /**
- * 线名后的状态标签:坐标模式(对数 / 百分比 / 起点 100,按实际生效算 —— 轴上有 ≤0 的值时开了也按普通坐标画,不标)、平移几个交易日
+ * 线名后的状态标签:倒轴、坐标模式(对数 / 百分比 / 起点 100,按实际生效算 —— 轴上有 ≤0 的值时开了也按普通坐标画,不标)、平移几个交易日
  * (平移原本写在线名括号里,图例改用标签、线名不再带它,别处照旧)。
- * 倒轴不标(负责人 2026-11-12 定:看轴刻度方向即可,同 TradingView)。屏幕图例与导出图片共用
+ * 倒轴 2026-12-30 起也标(负责人改定,原先同 TradingView 不标)。屏幕图例与导出图片共用
  */
 function layerTags(pane: Pane, l: Layer, data: Record<string, LayerData>): { text: string; title: string }[] {
-  const mode = scaleMode(pane.scales.find((sc) => sc.id === l.scale));
+  // 成交量、标记图层、只有箭头 / 背景的指标(轮动阶段)都画在自己的隐形轴上,文档里记的那根轴怎么改都影响不到它
+  const onScale = onItsScale(l) && (!l.indicator || plotsOf(l, false).some((p) => !p.classes && p.kind !== 'markers'));
+  const scale = onScale ? pane.scales.find((sc) => sc.id === l.scale) : undefined;
+  const mode = scaleMode(scale);
   const modeOn = mode !== 'normal' && positiveScale(pane, l.scale, data);
   const shift = l.shift ?? 0;
 
   return [
+    ...(scale?.invert ? [{ text: '倒轴', title: '倒轴:这根轴上下颠倒,线往上走 = 数值变小' }] : []),
     ...(modeOn ? [{ text: SCALE_MODES[mode].label, title: SCALE_MODES[mode].desc }] : []),
     ...(shift !== 0
       ? [
