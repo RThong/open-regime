@@ -160,6 +160,18 @@ test('fillFromPrev:只补外部源的缺口,记入 fallback;库读的与上一�
   expect(out.unavailable).toEqual(['move', 'fund:NVDA:gm', 'gasRetail']);
 });
 
+test('fillFromPrev:只有蜡烛的 btc 也补得回来', () => {
+  const btc = [{ time: '2026-10-16', open: 1, high: 2, low: 0.5, close: 1.5 }];
+  const out = fillFromPrev(
+    { series: {}, unavailable: ['btc'], ohlc: {} },
+    { series: {}, unavailable: [], ohlc: { btc } },
+  );
+
+  expect(out.ohlc).toEqual({ btc });
+  expect(out.fallback).toEqual(['btc']);
+  expect(out.unavailable).toEqual([]);
+});
+
 test('fillFromPrev:没有上一份 → 原样返回', () => {
   const fresh = { series: {}, unavailable: ['refUtil'] };
   expect(fillFromPrev(fresh, undefined)).toBe(fresh);

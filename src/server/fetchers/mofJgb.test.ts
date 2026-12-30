@@ -17,4 +17,8 @@ describe('parseMofJgbCsv', () => {
     expect(series['2Y']).toEqual([{ date: '2020-01-07', value: 0.15 }]);
     expect(series['10Y'].length).toBe(2);
   });
+
+  it('不是 CSV(维护页)→ 抛错,不当成空结果', () => {
+    expect(() => parseMofJgbCsv('<html>maintenance</html>', '2018-01-01')).toThrow('找不到表头');
+  });
 });

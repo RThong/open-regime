@@ -11,19 +11,23 @@ import { requestKey, type SeriesRequest, useSeriesData } from '../../views/chart
 import { healthOverride } from './overrides';
 
 // 状态 → 文案、颜色、排序(越靠前越要紧)
-const STATUS: Record<Health, { text: string; cls: string; rank: number }> = {
+// reused:源这次没拉到、值是上次的,但日期还没到偏晚 —— 不单列的话,月频源坏了要等三个多月才看得出来
+type Status = Health | 'reused';
+const STATUS: Record<Status, { text: string; cls: string; rank: number }> = {
   stale: { text: '过期', cls: 'text-red-500', rank: 0 },
   late: { text: '偏晚', cls: 'text-amber-500', rank: 1 },
-  flat: { text: '疑似填平', cls: 'text-amber-500', rank: 2 },
-  empty: { text: '无数据', cls: 'text-neutral-500', rank: 3 },
-  unknown: { text: '不判', cls: 'text-neutral-500', rank: 4 },
-  ok: { text: '正常', cls: 'text-green-500', rank: 5 },
+  reused: { text: '沿用上次', cls: 'text-amber-500', rank: 2 },
+  flat: { text: '疑似填平', cls: 'text-amber-500', rank: 3 },
+  empty: { text: '无数据', cls: 'text-neutral-500', rank: 4 },
+  unknown: { text: '不判', cls: 'text-neutral-500', rank: 5 },
+  ok: { text: '正常', cls: 'text-green-500', rank: 6 },
 };
-const ISSUES: Health[] = ['stale', 'late', 'flat', 'empty'];
+const ISSUES: Status[] = ['stale', 'late', 'reused', 'flat', 'empty'];
 // 读法说明:收进计数行旁边的 ⓘ(悬停看),一句一行
 const NOTE = [
   '落后天数:日频按工作日算(周五的点周一看 = 0),其余按日历天。',
   '月 / 季的日期记在数据所属期的第一天,门槛已把发布滞后算进去。',
+  '「沿用上次」= 源这次没拉到,显示的是上次成功拉到的值;日期已偏晚 / 过期的归到那两类。',
   '「疑似填平」= 日频末尾连续 5 个点完全相同(源停了、被前值填上的典型样子)。',
   '政策利率这类本来就长期不变的阶梯序列不查填平。',
   '以打开页面时取到的数据为准(部分接口在浏览器里只取一次),跨天看请刷新页面。',
@@ -50,9 +54,14 @@ export function DataHealthPage() {
   const rows = DEFS.map((d, i) => {
     const key = requestKey(REQUESTS[i]);
     const o = healthOverride(d.id);
-    const notes = [stale.includes(key) && '源这次没拉到,沿用上次', o?.note].filter(Boolean);
+    const reused = stale.includes(key);
+    const notes = [reused && '源这次没拉到,沿用上次', o?.note].filter(Boolean);
     const health = seriesHealth(points[key] ?? [], d.freq, today, o);
-    return { def: d, ...health, ...(o?.skip && { status: 'unknown' as const }), note: notes.join(';') };
+    // unknown = 日期在未来(如 IORB 提前挂几天)判不了新旧,但源没拉到照样要报
+    const asReused = reused && (health.status === 'ok' || health.status === 'unknown');
+    const status: Status = o?.skip ? 'unknown' : asReused ? 'reused' : health.status;
+
+    return { def: d, ...health, status, note: notes.join(';') };
   }).sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank);
   const counts = Object.groupBy(rows, (r) => r.status);
   const shown = issuesOnly ? rows.filter((r) => ISSUES.includes(r.status)) : rows;
@@ -60,7 +69,7 @@ export function DataHealthPage() {
   return (
     <div className="flex h-full flex-col gap-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {(Object.keys(STATUS) as Health[]).map((s) => (
+        {(Object.keys(STATUS) as Status[]).map((s) => (
           <span key={s} className={STATUS[s].cls}>
             {STATUS[s].text} {counts[s]?.length ?? 0}
           </span>

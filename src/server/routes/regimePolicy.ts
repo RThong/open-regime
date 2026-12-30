@@ -74,7 +74,7 @@ export function resolveSofr(
  * 月度 CAPE 用哪个源:Shiller 主站 > multpl;都拉不到时
  *  · 上一份里有 cape:这里给 null,交给 fillFromPrev 沿用并标「沿用上次」;
  *  · 冷启动(上一份里没有 cape,没东西可沿用):用耶鲁旧址顶着 —— 它只到 2023-09,所以 stale = true,
- *    调用方要标「沿用上次」(提示不是最新)并且不长缓存,否则陈旧结果会被存 6 小时、还写进盘上快照。
+ *    调用方要标「沿用上次」(提示不是最新)并且不长缓存,否则陈旧结果会被存 6 小时。
  * 绝不让耶鲁盖掉更新的上一份:那样图上最新点会悄悄退回三年前。
  */
 export function resolveCape(
@@ -111,7 +111,11 @@ export function resolveJgbVix(
  */
 export function fillFromPrev(body: RegimeBody, prev: RegimeBody | undefined): RegimeBody {
   const fillable = body.unavailable.filter(
-    (n) => !n.startsWith(FUND_KEY_PREFIX) && !DB_BACKED_KEYS.has(n) && prev?.series[n]?.length,
+    (n) =>
+      !n.startsWith(FUND_KEY_PREFIX) &&
+      !DB_BACKED_KEYS.has(n) &&
+      // btc 只有蜡烛(ohlc)、没有 series
+      (prev?.series[n]?.length || prev?.ohlc?.[n as keyof typeof prev.ohlc]?.length),
   );
   if (!prev || !fillable.length) return body;
 
@@ -128,16 +132,16 @@ export function fillFromPrev(body: RegimeBody, prev: RegimeBody | undefined): Re
 }
 
 /**
- * 这次结果算不算完整。**完整才长缓存(6h)+ 落盘**;降级结果只缓存 10 分钟就重试、不落盘(见 swrCache)。三类例外:
+ * 这次结果算不算完整。**完整才长缓存(6h)**;降级结果只缓存 10 分钟就重试(见 swrCache)。三类例外:
  *  · `fund:` —— SEC 季频,靠独立 job 逐季攒,从没跑过 job 的库里必然缺。
  *  · EIA 那 14 条(见 `EIA_SERIES`),**且仅当没配 key 时** —— 那是配置状态,不是失败。
  *  · e-Stat 那条(新核心核心 CPI),同样**仅当没配 ESTAT_APP_ID 时**。
  *  · AI 买方 ROIC / WACC 那 5 条(见 `SEC_BUYER_SERIES`),**仅当没配 SEC_USER_AGENT 时**(读时现拉 SEC,要这个 UA)。
  *
  * ⚠️ 第二条的「仅当」是要害:配了 key 还缺 = 网络挂了或源结构变了,属 transient,
- * 就该算不完整、10 分钟后重试。一律豁免的话会把降级结果缓存 6 小时、还写进盘上快照。
+ * 就该算不完整、10 分钟后重试。一律豁免的话会把降级结果缓存 6 小时。
  * ⚠️ 反过来不豁免也不行:README 把 EIA key 写成可选项,缺 key 时这 14 条恒缺 →
- * `every` 恒 false → 永远不完整:每 10 分钟重拉一轮全套上游,快照也永远写不进盘。
+ * `every` 恒 false → 永远不完整:每 10 分钟重拉一轮全套上游。
  */
 export function shouldCache(
   unavailable: readonly string[],

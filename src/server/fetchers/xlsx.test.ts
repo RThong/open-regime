@@ -29,6 +29,19 @@ describe('resolveSheetPath', () => {
   test('表被改名 → null(上层抛错,不静默取错表)', () =>
     expect(resolveSheetPath(workbook, rels, 'HLW Estimates v2')).toBeNull());
 
+  // FINRA 2026-12-10 起的真实形状:r:id 在 name 前面
+  test('属性顺序颠倒照样解得到', () =>
+    expect(
+      resolveSheetPath(
+        '<workbook><sheets><sheet sheetId="1" r:id="rId1" name="HLW Estimates"/></sheets></workbook>',
+        '<Relationships><Relationship Target="worksheets/sheet1.xml" Id="rId1"/></Relationships>',
+        'HLW Estimates',
+      ),
+    ).toBe('xl/worksheets/sheet1.xml'));
+
+  test('表名里带 > 不会把标签提前截断', () =>
+    expect(resolveSheetPath(workbook.replace('HLW Estimates', 'A>B'), rels, 'A>B')).toBe('xl/worksheets/sheet2.xml'));
+
   test('绝对 Target 去掉前导斜杠', () =>
     expect(
       resolveSheetPath(workbook, rels.replace('worksheets/sheet2.xml', '/xl/worksheets/sheet2.xml'), 'HLW Estimates'),

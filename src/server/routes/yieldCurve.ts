@@ -171,7 +171,7 @@ function buildAiCds(): CurveBody {
 }
 
 // 现拉外部源的曲线(FRED / 财政部 / MOF,冷拉 1~6s)。走 swrCache:有旧值先回、过期后台刷新,
-// 完整结果落盘 → 服务端重启后也是先回盘上那份(见 swrCache)。
+// 结果落盘 → 服务端重启后也是先回盘上那份(见 swrCache)。
 const LIVE_BUILDERS: Record<string, () => Promise<CurveBody>> = {
   treasury: () => buildUst(fetchTreasuryCurve, UST_TENORS), // 默认国债(财政部直发)
   credit_rating: () => buildFredCurve(CREDIT_RATING),

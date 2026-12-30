@@ -20,7 +20,8 @@ export function parseMofJgbCsv(text: string, since: string): JgbCurve {
     .split(/\r?\n/)
     .filter((l) => l.trim());
   const headerIdx = lines.findIndex((l) => l.startsWith('Date,'));
-  if (headerIdx < 0) return { tenors: [], series: {} };
+  // 回 200 但不是 CSV(维护页 / 改版)也必须抛:当成空结果会盖掉缓存里的好数据
+  if (headerIdx < 0) throw new Error('MOF 国债 CSV:找不到表头(维护页或版式变了)');
 
   const tenors = lines[headerIdx]
     .split(',')

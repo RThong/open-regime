@@ -4,6 +4,16 @@
 // 单元格解析各自按列写正则更精确(见各 fetcher 里的注释:按列号取会静默画错线)。
 import { unzipSync, strFromU8 } from 'fflate';
 
+// XML 属性顺序不固定,逐个属性取、别把顺序写进正则:FINRA 2026-12-10 换了导出工具,
+// `r:id` 跑到 `name` 前面,表名没变却「找不到工作表」。
+function attrOf(tag: string | undefined, attr: string): string | undefined {
+  return tag && new RegExp(`\\s${attr}="([^"]*)"`).exec(tag)?.[1];
+}
+
+function findTag(xml: string, tag: string, attr: string, value: string): string | undefined {
+  return xml.match(new RegExp(`<${tag}\\s(?:"[^"]*"|[^">])*>`, 'g'))?.find((t) => attrOf(t, attr) === value);
+}
+
 /**
  * 按**工作表名**解出它在 zip 里的路径。
  *
@@ -12,10 +22,10 @@ import { unzipSync, strFromU8 } from 'fflate';
  * 于是静默产出错误的数,不报错。按名字解 → 改版时是「找不到」抛错,不是悄悄画错线。
  */
 export function resolveSheetPath(workbookXml: string, relsXml: string, name: string): string | null {
-  const rid = new RegExp(`<sheet[^>]*\\bname="${name}"[^>]*\\br:id="([^"]+)"`).exec(workbookXml)?.[1];
+  const rid = attrOf(findTag(workbookXml, 'sheet', 'name', name), 'r:id');
   if (!rid) return null;
 
-  const target = new RegExp(`<Relationship[^>]*\\bId="${rid}"[^>]*\\bTarget="([^"]+)"`).exec(relsXml)?.[1];
+  const target = attrOf(findTag(relsXml, 'Relationship', 'Id', rid), 'Target');
   if (!target) return null;
 
   // Target 多为相对 workbook.xml 的 'worksheets/sheetN.xml';偶见绝对 '/xl/...'。

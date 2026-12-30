@@ -111,12 +111,14 @@ test('快照:完整结果落盘;新实例(进程重启)立刻回盘上那份,同
   expect(second.prevs).toEqual(['a']);
 });
 
-test('快照:不完整结果不落盘', async () => {
+test('快照:不完整结果也落盘,重启后仍标不完整', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'swr-')), 'snap.json.gz');
   const first = setup([{ value: 'partial', complete: false }], path);
   await first.cache.get();
   await Bun.sleep(20);
 
   const second = setup([{ value: 'b', complete: true }], path);
-  expect((await second.cache.get()).value).toBe('b');
+  expect(await second.cache.get()).toEqual({ value: 'partial', refreshing: true, partial: true });
+  await flush();
+  expect(second.prevs).toEqual(['partial']);
 });

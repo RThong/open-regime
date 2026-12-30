@@ -119,7 +119,7 @@ import { quarterEndIso } from '../fetchers/quarter';
 
 // stale-while-revalidate(见 swrCache):有旧值先回、过期后台刷新,单个慢源(EIA 偶发卡 40s)不再拖住整页。
 // EOD 日频数据盘中不变,TTL 取 6h 安全;降级结果 10 分钟后重试(不粘 6h,也不每个请求打一轮全套上游)。
-// 完整结果落盘 → dev `--watch` 重启后也是先回盘上那份。
+// 结果落盘 → dev `--watch` 重启后也是先回盘上那份。
 const regimeCache = createSwrCache<RegimeCached>({
   ttlMs: 6 * 60 * 60 * 1000,
   retryMs: 10 * 60 * 1000,
@@ -1366,7 +1366,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   put('stCliff', series.vixeqVix ? cliffSeries(series.vixeqVix).filter((p) => p.value === 1) : undefined);
 
   const fresh: RegimeBody = { series, unavailable, ohlc };
-  // 全成功才算 complete(降级结果只短暂缓存、不落盘,见 swrCache)。例外:SEC 那几条是季频,靠独立 job 逐季攒,
+  // 全成功才算 complete(降级结果只短暂缓存,见 swrCache)。例外:SEC 那几条是季频,靠独立 job 逐季攒,
   // 从没跑过 job 的库里必然缺——不能让这类常态把整条路由的缓存永久关掉。
   // 没配 key 时 EIA 那 14 条恒缺 —— 与 SEC 同属「必然缺」,不能让它把缓存永久关掉。
   // 配了 key 才缺则是真失败(网络/源结构变了),照旧挡住缓存等下次重试。

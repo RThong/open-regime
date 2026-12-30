@@ -104,6 +104,8 @@ export const PATTERNS: [RegExp, HealthOverride][] = [
   // ICE BofA 利差只到 0.01、短端美债在两次议息之间常连 5 天同一个数:真实的不变,不是源停了
   [/^credit:/, { flatOk: true }],
   [/^ust(1m|3m)$/, { flatOk: true }],
+  // 标普行业宽度:小行业只有约 20 只成分,占比连着 5 天以上不变很常见(能源股历史上 235 次)
+  [/^spxSec\w+200$/, { flatOk: true }],
   // DTCC 成交披露:有成交才有点。2026 下半年最长隔 2 个工作日,更早一年最长隔过 11 天
   [/^cds:SoftBank \(JPY\)$/, { rule: { late: 4, stale: 8 }, note: '成交稀,有成交才有点' }],
 ];

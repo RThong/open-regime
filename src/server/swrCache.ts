@@ -13,7 +13,9 @@ import { dirname } from 'node:path';
  *    盘上快照读回即视为过期(见 readSnapshot)。
  *  · 真冷(内存、盘上都没有)→ 只能现场等一次 load。
  *  · load 结果不完整(某源失败)→ 照样入内存(调用方可用上一份把缺口补上),但只「新鲜」`retryMs`,
- *    之后再试 —— 不粘 TTL 那么久,也不至于每个请求都打一轮全套上游。**不写盘**:盘上只留完整的。
+ *    之后再试 —— 不粘 TTL 那么久,也不至于每个请求都打一轮全套上游。
+ *    **照样写盘**(缺口由 load 用上一份补好):只写完整的话,一个源长期坏掉就把整份快照冻住,
+ *    重启后别的源偶发失败也只能退回很久以前(2026-12 FINRA 改版,快照停了 20 天)。
  *  · load 直接抛错 → 旧值照回、同样 `retryMs` 后再试(不让每个请求都撞一次失败的上游);真冷时只能把错抛给调用方。
  *  · 并发刷新合并成一次。
  *
@@ -26,7 +28,7 @@ export function createSwrCache<T>(opts: {
   /** 不完整结果多久后重试。 */
   retryMs: number;
   load: SwrLoad<T>;
-  /** 完整结果 gzip JSON 落盘的路径;省略 = 只在内存。 */
+  /** 结果 gzip JSON 落盘的路径;省略 = 只在内存。 */
   snapshotPath?: string;
   now?: () => number;
 }) {
@@ -41,15 +43,15 @@ export function createSwrCache<T>(opts: {
     try {
       const snap = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(readFileSync(opts.snapshotPath))));
       // 一律当过期:照样立刻回,但马上后台重拉一次。快照是**上一版代码**算的 —— dev 改了构造逻辑
-      // (新增序列 / 改算法)后重启,不能拿旧结果再顶 6 小时。盘上只写完整的,故 complete 恒真。
-      return { value: snap.value, at: Number.NEGATIVE_INFINITY, complete: true };
+      // (新增序列 / 改算法)后重启,不能拿旧结果再顶 6 小时。旧快照没有 complete 字段,那时只写完整的。
+      return { value: snap.value, at: Number.NEGATIVE_INFINITY, complete: snap.complete ?? true };
     } catch {
       return null; // 没有 / 坏了 → 当真冷处理
     }
   };
 
   // 写盘失败只告警:快照是锦上添花,不能连带丢掉这次已经拉成功的结果。
-  const writeSnapshot = (snap: { at: number; value: T }) => {
+  const writeSnapshot = (snap: Entry) => {
     const path = opts.snapshotPath;
     if (!path) return;
     const warn = (e: unknown) => console.warn(`[swrCache] 快照写盘失败 ${path}: ${(e as Error).message}`);
@@ -74,7 +76,7 @@ export function createSwrCache<T>(opts: {
       .then(({ value, complete }) => {
         const next = { at: complete ? now() : retryAt(), value, complete };
         entry = next;
-        if (complete) writeSnapshot({ at: next.at, value });
+        writeSnapshot(next);
         return next;
       })
       .catch((e: unknown) => {
