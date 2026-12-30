@@ -297,7 +297,7 @@ export const REGIME_SERIES = [
   'cape',
   // 超额 CAPE 收益率 = 100/CAPE − 实际 10Y(TIPS,财政部),%,月频(日期同 CAPE)。ERP − g 的代理,2018 起
   'ecy',
-  // 日频 CAPE(^GSPC 日收 × Shiller 当月 CAPE ÷ 当月均价,即当日实际价格 ÷ E10;2006-12 起)与日频 ECY(2018 起)
+  // 日频 CAPE(^GSPC 日收 × Shiller 当月 CAPE ÷ 当月均价,即当日实际价格 ÷ E10;1999 起)与日频 ECY(1999 起,2002 年及以前每月一点)
   'capeDaily',
   'ecyDaily',
   // 标普 500 ÷ 标普 500 等权(^GSPC / ^SPXEW,Yahoo 现拉):已实现的市值集中度,「特色指标 · 集中度」。

@@ -424,10 +424,12 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     .fetchDailyBars('DX-Y.NYB', new Date(0))
     .catch(() => null);
   // 市值集中度:标普 500 与标普 500 等权两个**价格指数**(都不含分红、不扣费,口径一致;比 SPY/RSP 干净)。
-  // 等权指数 2006-12 起。live 不落库。
-  const spxCapP = createYahooFetcher()
-    .fetchDailyBars('^GSPC', new Date('2006-12-01'))
+  // 等权指数 2006-12 起。live 不落库。标普从 1999 拉,只给日频 CAPE / ECY 用早年段;其余用途仍截到 2006-12
+  // (前瞻市盈率拿它当交易日历,放长会把早年月末标签挪到 TIPS 月末点之前)。
+  const spxLongP = createYahooFetcher()
+    .fetchDailyBars('^GSPC', new Date('1999-01-01'))
     .catch(() => null);
+  const spxCapP = spxLongP.then((b) => b?.filter((x) => x.tradeDate >= '2006-12-01') ?? null);
   const spxEqwP = createYahooFetcher()
     .fetchDailyBars('^SPXEW', new Date('2006-12-01'))
     .catch(() => null);
@@ -731,7 +733,7 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     if (s.status === 'fulfilled') raw[names[i]] = s.value;
   });
   const usdBars = await usdBarsP;
-  const [spxCap, spxEqw] = await Promise.all([spxCapP, spxEqwP]);
+  const [spxLong, spxCap, spxEqw] = await Promise.all([spxLongP, spxCapP, spxEqwP]);
   const [usdjpyBars, jgbCurve, cftcJpy, vixCot, jgbVix, cape, ust, rstar, acm, bojGap, nakajima] = await Promise.all([
     usdjpyBarsP,
     jgbCurveP,
@@ -1175,20 +1177,21 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   const cape1990 = capeSrc?.filter((p) => p.date >= '1990-01-01');
   put('cape', cape1990?.length ? cape1990 : undefined);
   // 日频 CAPE(见 analytics/capeDaily):只用 Shiller 主站 —— 耶鲁旧址停在 2023-09,拿它往后填会把三年前的 E10 当成今天的。
-  // 价格腿是现有 spx(^GSPC,2006-12 起),所以这条也从 2006-12 起。
+  // 从 1999 起(TIPS 实际利率最早到那年,ECY 用得上的就这么长)。
   const shillerFresh = shiller?.source === 'shillerdata' ? shiller.rows : null;
   // 只用已收盘的交易日:美股盘中 Yahoo 最后一根是盘中快照,写进来会缓存 6 小时
   const closed = lastClosedTradingDate();
   const cd =
-    shillerFresh && spxCap?.length
+    shillerFresh && spxLong?.length
       ? capeDaily(
           shillerFresh,
-          bars(spxCap).filter((p) => p.date <= closed),
+          bars(spxLong).filter((p) => p.date <= closed),
         )
       : [];
   put('capeDaily', cd.length ? cd : undefined);
-  // 日频 ECY = 100 / 日频 CAPE − 当日 10Y TIPS 实际收益率,同日内连接(TIPS 腿 2018 起)
-  const realAt = new Map((ustReal?.['10Y'] ?? []).map((p) => [p.date, p.value]));
+  // 日频 ECY = 100 / 日频 CAPE − 当日 10Y TIPS 实际收益率,同日内连接。TIPS 腿:财政部 2003 起逐日,1999–2002 每月末一个点(见 analytics/tipsEarly)
+  const realLong = ustRealLong?.['10Y'];
+  const realAt = new Map(realLong ? [...TIPS_10Y_1999_2002, ...realLong].map((p) => [p.date, p.value]) : []);
   put(
     'ecyDaily',
     cd.flatMap((p) => {
