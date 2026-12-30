@@ -101,6 +101,9 @@ function rampToken(label: string, unit?: string): SeriesMeta {
   return { label, category: 'AI 链', freq: '周', ...(unit && { unit }), aliases: [...RAMP, 'token', 'tokenomics'] };
 }
 
+// 前瞻市盈率两段共用的搜索别名
+const FWD_PE = ['pe', '市盈率', '估值', 'forward pe', '前瞻'];
+
 // 盛宝外汇期权报价序列共用的搜索别名
 const SAXO_ATM = ['日元', 'yen', '波动率', '隐含', 'saxo'];
 const SAXO_RR = ['日元', 'yen', 'risk reversal', '偏斜', 'saxo'];
@@ -811,6 +814,47 @@ export const SERIES_META: Record<RegimeSeries, SeriesMeta> = {
     unit: '%',
     aliases: ['erp', '风险溢价', 'damodaran', 'equity risk premium'],
   },
+  spxFwdPe: {
+    label: '标普 500 前瞻市盈率 (LSEG,美联储附表)',
+    category: '估值·结构',
+    freq: '月',
+    unit: '倍',
+    aliases: FWD_PE,
+  },
+  spxFwdPeFactset: {
+    label: '标普 500 前瞻市盈率 (FactSet 周报)',
+    category: '估值·结构',
+    freq: '周',
+    unit: '倍',
+    aliases: [...FWD_PE, 'factset'],
+  },
+  fwdPeSwitch: {
+    label: '前瞻市盈率换源日(LSEG → FactSet)',
+    category: '估值·结构',
+    freq: '不定',
+    chartable: false,
+    events: true,
+  },
+  erpFwdNominal: {
+    label: '前瞻 ERP(盈利收益率 − 10Y 名义美债)',
+    category: '估值·结构',
+    freq: '周',
+    unit: '%',
+    aliases: ['erp', '风险溢价', '美联储模型', 'fed model', 'equity risk premium'],
+  },
+  erpFwdReal: {
+    label: '前瞻 ERP(盈利收益率 − 10Y TIPS)',
+    category: '估值·结构',
+    freq: '周',
+    unit: '%',
+    aliases: ['erp', '风险溢价', '实际利率', 'tips', 'equity risk premium'],
+  },
+  nfci: {
+    label: '芝加哥联储金融条件指数 NFCI',
+    category: '信用·流动性',
+    freq: '周',
+    aliases: ['nfci', 'fci', '金融条件', 'financial conditions'],
+  },
 
   // ── 派生量的原始腿(前端 calc 现算差 / 比值用;以前只在服务端内部用)
   iorb: { ...daily('利率', 'IORB 准备金利率', '%', ['联储', 'fed']), weekends: true },
@@ -860,6 +904,8 @@ export const DERIVED: Partial<Record<RegimeSeries, 'calc' | 'server'>> = {
   gasRetailMargin: 'calc', // gasRetail − rbob
   usjp2y: 'calc', // 美债 2Y − 日债 2Y(注册表的曲线腿;两国假日错开时沿用旧值,calc 带 fill)
   // ── server:calc 表达不了
+  erpFwdNominal: 'server', // 100 ÷ 市盈率 − 利率,calc 没有取倒数
+  erpFwdReal: 'server',
   netLiquidity: 'server', // WALCL − TGA − RRP,只取周三
   // 认沽认购比均线(编辑器的指标只有 EMA;以后有变换图层的简单均线再改 calc)
   pcEquityMa5: 'server',

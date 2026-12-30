@@ -21,7 +21,14 @@ import { fetchMoveSeries } from '../fetchers/moveIndex';
 import { fetchShillerCape } from '../fetchers/capeShiller';
 import { fetchHlwRstar } from '../fetchers/nyfedRstar';
 import { fetchAcmTermPremium } from '../fetchers/nyfedAcm';
-import { fetchTreasuryCurve, fetchTreasuryRealCurve } from '../fetchers/usTreasuryPar';
+import {
+  fetchTreasuryCurve,
+  fetchTreasuryRealCurve,
+  UST_FIRST_YEAR,
+  UST_REAL_FIRST_YEAR,
+} from '../fetchers/usTreasuryPar';
+import { forwardErp, snapToTradingDays, splicePe } from '../analytics/forwardErp';
+import { mapValues } from 'remeda';
 import { excessCapeYield } from '../analytics/ecy';
 import { capeDaily } from '../analytics/capeDaily';
 import { lastClosedTradingDate } from '../analytics/tradingCalendar';
@@ -103,6 +110,8 @@ import {
   buyerFundamentals,
   damodaranErp,
   firstFiled,
+  forwardPeFactset,
+  forwardPeFed,
   cboeStart,
   closedBars,
   spotBars,
@@ -364,6 +373,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     phillyFuture: fredSeries('GAFDFSA066MSFRBPHI', MACRO_HISTORY_START_DATE),
     // 实际 GDP 环比年化(季频 %,BEA)。FRED 把季度记在季初(2026-07-01 = Q3),改落季末(fetchers/quarter 的约定):
     // 落季初会让读数比季度结束还早三个月出现在图上
+    // 芝加哥联储全国金融条件指数(周频,截至周五、下周三发;0 = 1971 年以来均值,正 = 比均值紧)。每期会重估整条历史
+    nfci: fredSeries('NFCI', FROM_SOURCE),
     // Moody's 老牌 Aaa / Baa 公司债收益率(日频 %):两者均值当 AI 买方 WACC 的债务成本(五家评级在 AAA~BBB 之间)。
     // 不用 ICE BofA A 档利差:FRED 只留 3 年,库里那段 2021-04 ~ 2023-11 缺(见 docs/data-sources.md FRED 行)
     daaa: fredSeries('DAAA'),
@@ -425,9 +436,14 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     .catch(() => null);
   const jgbCurveP = fetchJgbCurve(FROM_SOURCE).catch(() => null); // 一次拉,派生 2Y/10Y
   // 美债 par yield(财政部直发,当天新):一次拉,派生 10Y(利率波动率)/ 2Y(日元 carry 利差腿)。
-  const ustP = fetchTreasuryCurve().catch(() => null);
+  // 两条都从源头首年拉(前瞻 ERP 要长历史,1990 / 2003 起),其余用途照旧截到 2018 —— 往年是同一个合并文件,不多发请求
+  const since2018 = (curve: Record<string, Point[]> | null) =>
+    curve && mapValues(curve, (rows) => rows.filter((p) => p.date >= HISTORY_START_DATE));
+  const ustLongP = fetchTreasuryCurve(undefined, undefined, UST_FIRST_YEAR).catch(() => null);
+  const ustP = ustLongP.then(since2018);
   // TIPS 实际收益率(只取 10Y):ECY = 100/CAPE − 实际 10Y 的减数。2018 起(全站起点)。
-  const ustRealP = fetchTreasuryRealCurve().catch(() => null);
+  const ustRealLongP = fetchTreasuryRealCurve(undefined, undefined, UST_REAL_FIRST_YEAR).catch(() => null);
+  const ustRealP = ustRealLongP.then(since2018);
   const jgbVixP = fetchJgbVix(FROM_SOURCE).catch(() => null);
   const cftcJpyP = fetchCftcJpyNet(FROM_SOURCE).catch(() => null);
   // MOF 周度跨境证券流(carry 的资金流上游)。一个 CSV 2005 起全历史 → 不落库
@@ -486,6 +502,21 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
       return r.value;
     })
     .catch(warnNull('Damodaran ERP'));
+  // 标普前瞻市盈率:美联储附表一段 + 之后 FactSet 周报一段。FactSet 冷启动要逐期下 PDF(每份约 1.2MB、串行):
+  // 分别限时 15 / 25 秒(冷取 7 期实测约 14 秒),超时同 SEC —— 后台照拉完,下一轮就有
+  const fwdPeFedP = timeLimit(trackSoft(['spxFwdPe', 'erpFwdNominal', 'erpFwdReal'], forwardPeFed()), 15_000).catch(
+    warnNull('美联储 FSR 前瞻市盈率'),
+  );
+  const fwdPeFactsetP = fwdPeFedP
+    .then((fed) =>
+      fed?.length
+        ? timeLimit(
+            trackSoft(['spxFwdPeFactset', 'erpFwdNominal', 'erpFwdReal'], forwardPeFactset(fed.at(-1)!.date)),
+            25_000,
+          )
+        : null,
+    )
+    .catch(warnNull('FactSet 前瞻市盈率'));
   // 拆股调整后的收盘(Yahoo close),与反推的稀释股数同口径;β 对 SPY。没配 SEC UA 时 WACC 算不了,不拉
   const buyerPricesP = secUa
     ? Promise.all(
@@ -685,6 +716,8 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
     oil: oilP,
     eia: eiaP,
     hormuz: hormuzP,
+    fwdPeFed: fwdPeFedP,
+    fwdPeFactset: fwdPeFactsetP,
   };
   Object.entries(pending).forEach(([name, p]) => {
     const rec = () => timings.push([name, performance.now() - t0]);
@@ -991,7 +1024,33 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   put('lmeCopper3m', lmeCopper ? fromHistoryStart(lmeCopper) : undefined);
 
   const [buyerSet, erp, buyerPrices] = await Promise.all([buyerSetP, erpP, buyerPricesP]);
+  put('nfci', raw.nfci);
   put('erpDamodaran', erp ?? undefined);
+
+  const [fwdFed, fwdFactset, ustLong, ustRealLong] = await Promise.all([
+    fwdPeFedP,
+    fwdPeFactsetP,
+    ustLongP,
+    ustRealLongP,
+  ]);
+  // FactSet 这次没拉到(超时 / 真冷失败)→ 用上一份的后段接着算,否则 ERP 会悄悄退回美联储那段的末日;进 liveStale:标沿用、不长缓存
+  const prevTail = fwdFactset ? undefined : prev?.body.series.spxFwdPeFactset;
+  const tradingDays = (spxCap ?? []).map((b) => b.tradeDate);
+  const fed = fwdFed ? snapToTradingDays(fwdFed, tradingDays) : undefined;
+  const tail = fwdFactset ?? prevTail;
+  const fwd = fed && tail ? splicePe(fed, snapToTradingDays(tail, tradingDays)) : undefined;
+  // 后段一份都没有(新机器第一次):只画美联储那段
+  const fwdPe = fwd?.pe ?? fed;
+  if (fwd && prevTail) liveStale.push('spxFwdPeFactset', 'fwdPeSwitch', 'erpFwdNominal', 'erpFwdReal');
+  put('spxFwdPe', fed);
+  put('erpFwdNominal', fwdPe && ustLong?.['10Y'] ? forwardErp(fwdPe, ustLong['10Y']) : undefined);
+  put('erpFwdReal', fwdPe && ustRealLong?.['10Y'] ? forwardErp(fwdPe, ustRealLong['10Y']) : undefined);
+  // 美联储新一期刚发、FactSet 还没有更晚的周报时,后段合法地为空(连同接缝竖线),不能当缺数
+  if (fwd) {
+    series.spxFwdPeFactset = fwd.tail;
+    series.fwdPeSwitch = fwd.switchAt;
+  } else unavailable.push('spxFwdPeFactset', 'fwdPeSwitch');
+
   const roic = buyerSet ? aggregateRoic(buyerSet) : undefined;
   put('buyerRoic', roic?.roic);
   put('buyerRoicMarginal', roic?.marginal);

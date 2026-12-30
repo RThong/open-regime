@@ -407,6 +407,15 @@ export const REGIME_SERIES = [
   'buyerWacc',
   // Damodaran 月度隐含股权风险溢价 %(NYU Stern xlsx,读时现拉,见 fetchers/damodaranErp)
   'erpDamodaran',
+  // 标普 500 前瞻 12 个月市盈率:美联储《金融稳定报告》附表(LSEG,月末)/ 之后的 FactSet 周报 / 换源那天(值 1,画竖线)
+  'spxFwdPe',
+  'spxFwdPeFactset',
+  'fwdPeSwitch',
+  // 前瞻 ERP %:100 ÷ 前瞻市盈率 − 10Y 名义美债 / − 10Y TIPS(2003 起),见 analytics/forwardErp
+  'erpFwdNominal',
+  'erpFwdReal',
+  // 芝加哥联储全国金融条件指数(FRED NFCI,周频,0 = 历史均值,正 = 偏紧)
+  'nfci',
   // Ramp AI Index 采用率(FRED RAMPAI*,月频 %,当月有一笔 AI 付款的企业占比;日期 = 当月 1 日)
   'rampAiAdoption',
   'rampAiOpenai',

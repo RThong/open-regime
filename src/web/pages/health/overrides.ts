@@ -31,6 +31,12 @@ const RAMP_TOKEN: HealthOverride = { rule: { late: 17, stale: 24 }, note: '周�
 const JP_OIS_HISTORY: HealthOverride = { skip: true, note: '一次性回填的历史段,止于 2026-12-28,之后看 JSCC 那条' };
 
 const HEALTH_OVERRIDES: { [K in SeriesKey]?: HealthOverride } = {
+  // 点在月末,报告一年两期(5 月 / 11 月中旬)、数据截止在发布前约两周 → 下一期出来前最多落后约 7 个半月
+  spxFwdPe: { rule: { late: 235, stale: 290 }, note: '美联储报告一年两期,之后看 FactSet 那条' },
+  // 圣诞 + 元旦连停两周(12-18 之后下一期 01-08),点在发布前一天 → 正常最多落后 22 天
+  spxFwdPeFactset: { rule: { late: 24, stale: 38 }, note: '感恩节、圣诞、部分夏季周不发' },
+  erpFwdNominal: { rule: { late: 24, stale: 38 }, note: '跟 FactSet 周报' },
+  erpFwdReal: { rule: { late: 24, stale: 38 }, note: '跟 FactSet 周报' },
   buyerRoic: BUYER_QUARTERLY,
   buyerRoicMarginal: BUYER_QUARTERLY,
   buyerNopatMargin: BUYER_QUARTERLY,

@@ -61,6 +61,8 @@ export type RegimeDim =
   | 'jpReal'
   | 'jpOis'
   | 'valuation'
+  | 'forwardErp'
+  | 'financialConditions'
   | 'concentration'
   | 'attackDefense'
   | 'oil'

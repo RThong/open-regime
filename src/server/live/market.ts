@@ -21,6 +21,8 @@ import {
 } from '../fetchers/brkSupplyDensity';
 import { createSecFetcher } from '../fetchers/secXbrl';
 import { fetchDamodaranErp } from '../fetchers/damodaranErp';
+import { fetchFactsetPe } from '../fetchers/factsetPe';
+import { fetchFedForwardPe } from '../fetchers/fedForwardPe';
 import { aggregateRoic, BUYER_TICKERS, extractBuyer, type BuyerSet } from '../analytics/buyerRoic';
 import { SEC_COMPANIES } from '../../shared/aiChain';
 import { PRICE_HISTORY_START_DATE, PROJECT_ROOT } from '../config';
@@ -358,4 +360,19 @@ export async function firstFiled(tickers: readonly string[]): Promise<Live<Recor
 /** Damodaran 月度隐含 ERP(%,月初一点,2016 起)。 */
 export async function damodaranErp(): Promise<Live<Point[]>> {
   return live(await cached('damodaran-erp', fetchDamodaranErp, one<Point>, {}, { ttl: SLOW_TTL_MS }));
+}
+
+/** 标普 500 前瞻市盈率:美联储《金融稳定报告》附表(LSEG 口径,月末,1990 起;一年两期)。 */
+export async function forwardPeFed(): Promise<Live<Point[]>> {
+  return live(await cached('forward-pe-fed', fetchFedForwardPe, one<Point>, {}, { ttl: SLOW_TTL_MS }));
+}
+
+/**
+ * 同上,since 之后的周点:FactSet 周报 PDF。上一份(含盘上快照)里已有的期不重下。
+ * 不查截短(series 给空):旧点是从上一份带过来的、不会丢;而美联储出新一期后 since 后移,首日变晚是正常的。
+ */
+export async function forwardPeFactset(since: string): Promise<Live<Point[]>> {
+  const key = 'forward-pe-factset';
+  const load = () => fetchFactsetPe(since, (mem.get(key) ?? readSnapshot(key))?.value as Point[] | undefined);
+  return live(await cached(key, load, () => [], {}, { ttl: SLOW_TTL_MS }));
 }
