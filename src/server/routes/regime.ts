@@ -28,6 +28,7 @@ import {
   UST_REAL_FIRST_YEAR,
 } from '../fetchers/usTreasuryPar';
 import { forwardErp, snapToTradingDays, splicePe } from '../analytics/forwardErp';
+import { TIPS_10Y_1999_2002 } from '../analytics/tipsEarly';
 import { mapValues } from 'remeda';
 import { excessCapeYield } from '../analytics/ecy';
 import { capeDaily } from '../analytics/capeDaily';
@@ -1044,7 +1045,10 @@ async function fetchFresh(prev: RegimeCached | undefined): Promise<{ value: Regi
   if (fwd && prevTail) liveStale.push('spxFwdPeFactset', 'fwdPeSwitch', 'erpFwdNominal', 'erpFwdReal');
   put('spxFwdPe', fed);
   put('erpFwdNominal', fwdPe && ustLong?.['10Y'] ? forwardErp(fwdPe, ustLong['10Y']) : undefined);
-  put('erpFwdReal', fwdPe && ustRealLong?.['10Y'] ? forwardErp(fwdPe, ustRealLong['10Y']) : undefined);
+  put(
+    'erpFwdReal',
+    fwdPe && ustRealLong?.['10Y'] ? forwardErp(fwdPe, [...TIPS_10Y_1999_2002, ...ustRealLong['10Y']]) : undefined,
+  );
   // 美联储新一期刚发、FactSet 还没有更晚的周报时,后段合法地为空(连同接缝竖线),不能当缺数
   if (fwd) {
     series.spxFwdPeFactset = fwd.tail;

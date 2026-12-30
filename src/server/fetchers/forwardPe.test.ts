@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { zlibSync } from 'fflate';
 import { forwardErp, snapToTradingDays, splicePe } from '../analytics/forwardErp';
+import { TIPS_10Y_1999_2002 } from '../analytics/tipsEarly';
 import { fetchFactsetPe, fridaysAfter, parseEdition } from './factsetPe';
 import { datePoints, lastWeekday, latestLinks, parseCloseDate, parseForwardPe } from './fedForwardPe';
 import { pdfTexts } from './pdfText';
@@ -127,4 +128,11 @@ test('休市日挪到之前的交易日;指数还没更新到的那天、早于�
     '2026-11-30',
     '2026-10-30',
   ]);
+});
+
+test('TIPS 早年段:1999-01 ~ 2002-12 逐月各一点、升序,不越过财政部曲线的首年', () => {
+  const months = Array.from({ length: 48 }, (_, i) => new Date(Date.UTC(1999, i, 1)).toISOString().slice(0, 7));
+  expect(TIPS_10Y_1999_2002.map((p) => p.date.slice(0, 7))).toEqual(months);
+  // 2000-01 灰线触底约 −0.19(市盈率 24.3 附近)
+  expect(TIPS_10Y_1999_2002.find((p) => p.date === '2000-01-31')?.value).toBe(4.3);
 });

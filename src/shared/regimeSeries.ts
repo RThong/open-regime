@@ -411,7 +411,7 @@ export const REGIME_SERIES = [
   'spxFwdPe',
   'spxFwdPeFactset',
   'fwdPeSwitch',
-  // 前瞻 ERP %:100 ÷ 前瞻市盈率 − 10Y 名义美债 / − 10Y TIPS(2003 起),见 analytics/forwardErp
+  // 前瞻 ERP %:100 ÷ 前瞻市盈率 − 10Y 名义美债 / − 10Y TIPS(1999 起),见 analytics/forwardErp
   'erpFwdNominal',
   'erpFwdReal',
   // 芝加哥联储全国金融条件指数(FRED NFCI,周频,0 = 历史均值,正 = 偏紧)
